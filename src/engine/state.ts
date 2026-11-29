@@ -1,0 +1,295 @@
+import {
+  FAIR_PRICES,
+  FREE_ZONE_START_COL,
+  GRID_COLS,
+  GRID_ROWS,
+  LEGACY_SAVE_KEYS,
+  SAVE_KEY,
+  SAVE_VERSION
+} from '../config/constants';
+import { LOCATIONS } from '../config/locations';
+import type {
+  CareerRecord,
+  FinanceDay,
+  GameState,
+  ThemeMode,
+  Tile
+} from './types';
+
+export function createEmptyFinanceDay(day?: number): FinanceDay {
+  return {
+    ...(day !== undefined ? { day } : {}),
+    parcel: 0,
+    free: 0,
+    bar: 0,
+    restaurant: 0,
+    shop: 0,
+    upkeep: 0,
+    staff: 0,
+    utilities: 0,
+    tax: 0,
+    loanInterest: 0
+  };
+}
+
+export interface InitialStateOptions {
+  worldLevel?: number;
+  careerHistory?: CareerRecord[];
+  soundEnabled?: boolean;
+  motionEnabled?: boolean;
+  theme?: ThemeMode;
+}
+
+export function createInitialState(opts: InitialStateOptions = {}): GameState {
+  const worldLevel = opts.worldLevel ?? 1;
+  const loc = LOCATIONS[Math.min(LOCATIONS.length - 1, Math.max(0, worldLevel - 1))];
+  const grid: Tile[] = [];
+  let parcelCounter = 1;
+
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      const idx = r * GRID_COLS + c;
+      let terrain: Tile['terrain'] = 'grass';
+      let zone: Tile['zone'] = c >= FREE_ZONE_START_COL ? 'free' : 'parcel';
+      let building: Tile['building'] = null;
+
+      if (r === 0) {
+        terrain = 'water';
+        zone = 'water';
+      } else if (r === GRID_ROWS - 1) {
+        terrain = 'road';
+        zone = 'road';
+      } else if (r === 6 && c === 1) {
+        building = { type: 'reception', level: 1, broken: false };
+      } else if (r === 6 && c === 3) {
+        building = { type: 'sanitary', level: 1, broken: false, cleanliness: 96 };
+      } else if (r === 2 && (c === 1 || c === 2)) {
+        building = {
+          type: 'parcel_std',
+          level: 1,
+          broken: false,
+          parcelCode: `P${parcelCounter++}`
+        };
+      } else if ((r === 2 || r === 3) && c === 4) {
+        building = {
+          type: 'free_meadow',
+          level: 1,
+          broken: false,
+          campers: r === 2 ? 2 : 1
+        };
+      } else if (
+        (r === 1 && (c === 0 || c === 3 || c === 5)) ||
+        (r === 3 && c === 0) ||
+        (r === 4 && (c === 1 || c === 5)) ||
+        (r === 5 && (c === 0 || c === 4))
+      ) {
+        terrain = 'tree';
+      }
+
+      grid.push({ index: idx, r, c, terrain, zone, building });
+    }
+  }
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  return {
+    version: SAVE_VERSION,
+    worldLevel,
+    careerHistory: opts.careerHistory ? [...opts.careerHistory] : [],
+    money: loc.startMoney,
+    emergencyDebt: 0,
+    day: 1,
+    dayProgress: 0,
+    rating: 3.4,
+    weatherIndex: 0,
+    nextParcelNum: parcelCounter,
+    grid,
+    prices: { ...FAIR_PRICES },
+    staff: {
+      cleaner: false,
+      handyman: false,
+      receptionist: false,
+      gastro: false
+    },
+    autoAcceptBookings: false,
+    marketing: null,
+    pendingBookings: [],
+    bookings: [],
+    reviews: [
+      {
+        day: 1,
+        author: 'Załoga #101 (otwarcie sezonu)',
+        stars: 4,
+        text: `Dobry punkt wypadowy ${loc.biome.placePhrase}. Czekamy na otwarcie małej gastronomii.`
+      }
+    ],
+    unreadReviews: false,
+    todayFinance: createEmptyFinanceDay(),
+    lastDayFinance: null,
+    missionIndex: 0,
+    missionBarHidden: false,
+    soundEnabled: opts.soundEnabled ?? true,
+    motionEnabled: opts.motionEnabled ?? !prefersReducedMotion,
+    theme: opts.theme ?? 'day',
+    stats: {
+      acceptedBookings: 0,
+      totalRevenue: 0,
+      treesCleared: 0,
+      upgradesDone: 0,
+      marketingLaunched: 0
+    }
+  };
+}
+
+export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown>): GameState {
+  const base = createInitialState({
+    worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1
+  });
+
+  const grid =
+    Array.isArray(raw.grid) && raw.grid.length === GRID_COLS * GRID_ROWS
+      ? (raw.grid as Tile[])
+      : base.grid;
+
+  return {
+    ...base,
+    ...raw,
+    version: SAVE_VERSION,
+    worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1,
+    careerHistory: Array.isArray(raw.careerHistory) ? raw.careerHistory : [],
+    money: typeof raw.money === 'number' && Number.isFinite(raw.money) ? raw.money : base.money,
+    emergencyDebt:
+      typeof raw.emergencyDebt === 'number' && Number.isFinite(raw.emergencyDebt)
+        ? Math.max(0, raw.emergencyDebt)
+        : 0,
+    day: typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1,
+    dayProgress:
+      typeof raw.dayProgress === 'number' ? Math.max(0, Math.min(0.99, raw.dayProgress)) : 0,
+    rating:
+      typeof raw.rating === 'number' ? Math.max(1.0, Math.min(5.0, raw.rating)) : base.rating,
+    weatherIndex:
+      typeof raw.weatherIndex === 'number' && raw.weatherIndex >= 0 && raw.weatherIndex <= 4
+        ? raw.weatherIndex
+        : 0,
+    grid,
+    prices: {
+      ...FAIR_PRICES,
+      ...(typeof raw.prices === 'object' && raw.prices ? raw.prices : {})
+    },
+    staff: {
+      ...base.staff,
+      ...(typeof raw.staff === 'object' && raw.staff ? raw.staff : {})
+    },
+    todayFinance: {
+      ...createEmptyFinanceDay(),
+      ...(typeof raw.todayFinance === 'object' && raw.todayFinance ? raw.todayFinance : {})
+    },
+    lastDayFinance:
+      raw.lastDayFinance && typeof raw.lastDayFinance === 'object'
+        ? {
+            ...createEmptyFinanceDay(),
+            ...(raw.lastDayFinance as FinanceDay)
+          }
+        : null,
+    stats: {
+      ...base.stats,
+      ...(typeof raw.stats === 'object' && raw.stats ? raw.stats : {})
+    },
+    soundEnabled: typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true,
+    motionEnabled:
+      typeof raw.motionEnabled === 'boolean' ? raw.motionEnabled : base.motionEnabled,
+    theme: raw.theme === 'night' ? 'night' : 'day'
+  };
+}
+
+export function findLegacySave(storage: Storage = localStorage): { key: string; state: GameState } | null {
+  for (const key of LEGACY_SAVE_KEYS) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.grid) && parsed.grid.length === GRID_COLS * GRID_ROWS) {
+        return { key, state: migrateSaveData(parsed) };
+      }
+    } catch {
+      // Ignore malformed legacy entry
+    }
+  }
+  return null;
+}
+
+export function saveGameToStorage(state: GameState, storage: Storage = localStorage): boolean {
+  try {
+    storage.setItem(SAVE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadGameFromStorage(
+  storage: Storage = localStorage
+): { state: GameState; migratedFromLegacy: boolean } {
+  try {
+    const raw = storage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.grid) && parsed.grid.length === GRID_COLS * GRID_ROWS) {
+        return { state: migrateSaveData(parsed), migratedFromLegacy: false };
+      }
+    }
+  } catch {
+    // Fall through to legacy check or fresh state
+  }
+
+  const legacy = findLegacySave(storage);
+  if (legacy) {
+    saveGameToStorage(legacy.state, storage);
+    return { state: legacy.state, migratedFromLegacy: true };
+  }
+
+  const fresh = createInitialState();
+  saveGameToStorage(fresh, storage);
+  return { state: fresh, migratedFromLegacy: false };
+}
+
+/**
+ * Clears current save AND legacy saves so an explicit player reset
+ * is never overwritten by an old v2-v5 save upon reload.
+ */
+export function resetGameInStorage(
+  preservePrefs?: Pick<GameState, 'soundEnabled' | 'motionEnabled' | 'theme'>,
+  storage: Storage = localStorage
+): GameState {
+  try {
+    storage.removeItem(SAVE_KEY);
+    for (const key of LEGACY_SAVE_KEYS) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota/security errors
+  }
+
+  const fresh = createInitialState({
+    soundEnabled: preservePrefs?.soundEnabled,
+    motionEnabled: preservePrefs?.motionEnabled,
+    theme: preservePrefs?.theme
+  });
+  saveGameToStorage(fresh, storage);
+  return fresh;
+}
+
+export function exportSaveJson(state: GameState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importSaveJson(jsonText: string): GameState {
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || !Array.isArray(parsed.grid) || parsed.grid.length !== GRID_COLS * GRID_ROWS) {
+    throw new Error('Plik nie zawiera prawidłowej siatki mapy Camping Tycoon.');
+  }
+  return migrateSaveData(parsed);
+}

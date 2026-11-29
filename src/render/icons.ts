@@ -1,0 +1,56 @@
+import type { IconName } from '../engine/types';
+
+const ICON_PATHS: Record<IconName, string> = {
+  tent: '<path d="M12 4L3 20h18L12 4zm0 6l4.5 10h-9L12 10z"/>',
+  coins: '<ellipse cx="12" cy="7" rx="7" ry="3.5"/><path d="M5 7v5c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5V7"/><path d="M5 12v5c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-5"/>',
+  star: '<polygon points="12,3 14.9,8.8 21.3,9.7 16.6,14.2 17.8,20.6 12,17.6 6.2,20.6 7.4,14.2 2.7,9.7 9.1,8.8"/>',
+  caravan: '<rect x="2.5" y="7" width="16" height="10" rx="3"/><circle cx="8" cy="18" r="2"/><line x1="18.5" y1="15" x2="22" y2="15"/><rect x="6" y="10" width="5" height="4" rx="1"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  heat: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><circle cx="12" cy="17.5" r="1.5"/>',
+  cloud: '<path d="M6.5 19h11a4.5 4.5 0 0 0 .7-8.9A6 6 0 0 0 6.3 9a4 4 0 0 0 .2 10z"/>',
+  rain: '<path d="M6.5 15h11a4 4 0 0 0 .6-7.9A5.5 5.5 0 0 0 7 6.2 3.5 3.5 0 0 0 6.5 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  storm: '<path d="M6.5 14.5h11a4 4 0 0 0 .6-7.9A5.5 5.5 0 0 0 7 5.8a3.5 3.5 0 0 0-.5 8.7z"/><polyline points="13,13 9.5,17.5 12.5,17.5 11,22"/>',
+  pause: '<rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/>',
+  mountain: '<polygon points="3,19 10,6 15,14 17.5,10 21,19"/>',
+  settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.2 2.2 2.5.5.8-2.3 2.2 1.3-1 2.3 1.7 1.8 2.3-.9 1.2 2.2-2.1 1.3v2.5l2.1 1.3-1.2 2.2-2.3-.9-1.7 1.8 1 2.3-2.2 1.3-.8-2.3-2.5.5L12 21.2l-1.2-2.2-2.5-.5-.8 2.3-2.2-1.3 1-2.3-1.7-1.8-2.3.9-1.2-2.2 2.1-1.3v-2.5L1.1 9.9l1.2-2.2 2.3.9 1.7-1.8-1-2.3 2.2-1.3.8 2.3 2.5-.5z"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/>',
+  close: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
+  map: '<polygon points="3,6 9,3 15,6 21,3 21,18 15,21 9,18 3,21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><polyline points="8.5,15 11,17.5 15.5,13"/>',
+  hammer: '<path d="M14.5 5.5l4 4-9.5 9.5a1.5 1.5 0 0 1-2.1 0l-1.9-1.9a1.5 1.5 0 0 1 0-2.1L14.5 5.5z"/><path d="M12 3l4 1 5 5-2 2-5-5-2-3z"/>',
+  sliders: '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.5"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.5"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.5"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="3" y1="13" x2="21" y2="13"/>',
+  zoomIn: '<circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>',
+  zoomOut: '<circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/><line x1="8" y1="11" x2="14" y2="11"/>',
+  tree: '<polygon points="12,3 5,13 9,13 6,18 18,18 15,13 19,13"/><line x1="12" y1="18" x2="12" y2="22"/>',
+  seedling: '<path d="M12 21V11"/><path d="M12 13C7 13 5 9 5 5c4 0 7 2 7 8z"/><path d="M12 11c0-5 3-7 7-7 0 4-2 7-7 7z"/>',
+  wrench: '<path d="M14.7 6.3a4.5 4.5 0 0 0-5.8 5.8L4 17l3 3 4.9-4.9a4.5 4.5 0 0 0 5.8-5.8l-2.6 2.6-2-2 2.6-2.6z"/>',
+  arrowUp: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="6,11 12,5 18,11"/>',
+  trash: '<polyline points="4,7 20,7"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  sparkles: '<path d="M12 3l2.2 5.3L19.5 10.5l-5.3 2.2L12 18l-2.2-5.3L4.5 10.5l5.3-2.2L12 3z"/>',
+  broom: '<path d="M18 4l-6 6"/><path d="M10.5 8.5l5 5L9 20H4v-5l6.5-6.5z"/>',
+  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  kitchen: '<path d="M4 15h16a8 8 0 0 0-16 0z"/><line x1="12" y1="5" x2="12" y2="7"/><line x1="3" y1="18" x2="21" y2="18"/>',
+  shower: '<path d="M5 20V8a5 5 0 0 1 10 0v1"/><path d="M11 9h8l-1-2h-6z"/><line x1="13" y1="13" x2="13" y2="15"/><line x1="16" y1="13" x2="16" y2="15"/><line x1="14.5" y1="17" x2="14.5" y2="19"/>',
+  drink: '<polygon points="5,5 19,5 13,13 13,19 16,19 8,19 11,19 11,13"/><line x1="15" y1="3" x2="13" y2="7"/>',
+  utensils: '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M16 3c2 2 2 7 0 9v9"/>',
+  basket: '<path d="M4 10h16l-2 10H6L4 10z"/><path d="M9 10l3-6 3 6"/>',
+  children: '<circle cx="8" cy="7" r="2.2"/><path d="M5 19v-5l3-2 3 2v5"/><circle cx="16" cy="8.5" r="2"/><path d="M13.5 19v-4l2.5-1.5 2.5 1.5v4"/>',
+  reception: '<path d="M3 20h18M5 20V9l7-5 7 5v11"/><rect x="9.5" y="13" width="5" height="7"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5V5.5z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><line x1="12" y1="14" x2="12" y2="19"/><line x1="8" y1="19" x2="16" y2="19"/>',
+  volumeOn: '<polygon points="5,9 9,9 14,5 14,19 9,15 5,15"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/>',
+  volumeOff: '<polygon points="5,9 9,9 14,5 14,19 9,15 5,15"/><line x1="17" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="17" y2="15"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/>',
+  motion: '<circle cx="15" cy="12" r="4"/><line x1="3" y1="9" x2="8" y2="9"/><line x1="2" y1="12" x2="7" y2="12"/><line x1="4" y1="15" x2="8" y2="15"/>',
+  backspace: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><line x1="12" y1="9.5" x2="17" y2="14.5"/><line x1="17" y1="9.5" x2="12" y2="14.5"/>',
+  check: '<polyline points="4.5,12.5 9.5,17.5 19.5,6.5"/>',
+  alert: '<polygon points="12,3 22,20 2,20"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.5" r="0.8"/>',
+  credit: '<rect x="3" y="6" width="18" height="12" rx="2"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><line x1="7" y1="14.5" x2="11" y2="14.5"/>'
+};
+
+export function iconSvg(name: IconName, className = 'ui-icon'): string {
+  const inner = ICON_PATHS[name] || ICON_PATHS.tent;
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
+}

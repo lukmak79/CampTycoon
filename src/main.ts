@@ -1,0 +1,1033 @@
+import './styles/main.css';
+
+import { playSound } from './audio/sound';
+import { BUILDINGS } from './config/buildings';
+import {
+  DAY_DURATION_SEC,
+  PIN_SESSION_KEY,
+  PULSE_INTERVAL_SEC,
+  REQUIRED_PIN
+} from './config/constants';
+import type { RandomEventDef } from './config/eventsAndReviews';
+import { MARKETING_DEFS, STAFF_DEFS } from './config/staffAndMarketing';
+import {
+  acceptBookingById,
+  generateBookingRequest,
+  rejectBookingById
+} from './engine/bookings';
+import {
+  canAdvanceLocation,
+  canBuildOnTile,
+  formatMoney,
+  getCurrentLocation,
+  getDemolishRefund,
+  getDynamicBuildCost,
+  getNextLocation,
+  getReceptionLevel,
+  getRepairCost,
+  getSanitaryCleanCost,
+  getTreeClearCost,
+  getUpgradeCost
+} from './engine/economy';
+import {
+  checkMissions,
+  repayEmergencyLoan,
+  runEndOfDay,
+  runSimulationPulse,
+  takeEmergencyLoan
+} from './engine/simulation';
+import {
+  createInitialState,
+  exportSaveJson,
+  findLegacySave,
+  importSaveJson,
+  loadGameFromStorage,
+  resetGameInStorage,
+  saveGameToStorage
+} from './engine/state';
+import type {
+  BuildingType,
+  GameState,
+  MarketingId,
+  PriceKey,
+  StaffId,
+  TabId
+} from './engine/types';
+import { showToast, updateHUD } from './render/hudRenderer';
+import { iconSvg } from './render/icons';
+import { renderMap, spawnFloatingText } from './render/mapRenderer';
+import {
+  closeModalDialog,
+  initModalLightDismissFallback,
+  openBuildingModal,
+  openConfirmDemolishModal,
+  openConfirmResetModal,
+  openEmptyTileModal,
+  openMissionsModal,
+  openPrestigeModal,
+  openRandomEventModal,
+  openSettingsModal,
+  openTreeModal,
+  openUpgradeLegendModal
+} from './render/modals';
+import {
+  renderActiveTabPanel,
+  updatePriceSliderLiveDOM
+} from './render/panelsRenderer';
+
+let state: GameState;
+let currentTab: TabId = 'map';
+let buildModeType: BuildingType | null = null;
+let mapZoomed = false;
+let gameSpeed = 1;
+let lastFrameTime = performance.now();
+let tickAccumulator = 0;
+
+let pinInput = '';
+let isUnlocked = false;
+let activeEvent: RandomEventDef | null = null;
+let speedBeforeEvent = 1;
+
+function syncZoomButton(): void {
+  const zoomBtn = document.getElementById('btn-zoom');
+  const stage = document.getElementById('map-stage');
+  if (stage) {
+    stage.dataset.zoomed = mapZoomed ? 'true' : 'false';
+  }
+  if (zoomBtn) {
+    zoomBtn.setAttribute('aria-pressed', mapZoomed ? 'true' : 'false');
+    zoomBtn.setAttribute(
+      'aria-label',
+      mapZoomed ? 'Oddal mapę kempingu' : 'Przybliż mapę kempingu'
+    );
+    zoomBtn.innerHTML = iconSvg(mapZoomed ? 'zoomOut' : 'zoomIn', 'ui-icon');
+  }
+}
+
+function refreshAllUI(): void {
+  renderMap(state, buildModeType);
+  updateHUD(state, gameSpeed, buildModeType, currentTab);
+  renderActiveTabPanel(state, currentTab);
+  syncZoomButton();
+}
+
+function setGameSpeed(speed: number): void {
+  gameSpeed = speed;
+  updateHUD(state, gameSpeed, buildModeType, currentTab);
+}
+
+function switchTab(tab: TabId, focusTabBtn = false): void {
+  currentTab = tab;
+  if (tab !== 'map' && buildModeType) {
+    buildModeType = null;
+  }
+  if (tab === 'office') {
+    state.unreadReviews = false;
+  }
+
+  const mapCol = document.getElementById('map-column');
+  const panelsCol = document.getElementById('panels-column');
+  if (mapCol) {
+    mapCol.dataset.mobileHidden = tab === 'map' ? 'false' : 'true';
+  }
+  if (panelsCol) {
+    panelsCol.dataset.mobileMapActive = tab === 'map' ? 'true' : 'false';
+  }
+
+  const tabButtons = document.querySelectorAll<HTMLButtonElement>('#main-tablist [role="tab"]');
+  tabButtons.forEach((btn) => {
+    const isSel = btn.dataset.tab === tab;
+    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+    btn.tabIndex = isSel ? 0 : -1;
+    if (isSel && focusTabBtn) {
+      btn.focus();
+      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  });
+
+  renderMap(state, buildModeType);
+  renderActiveTabPanel(state, currentTab);
+  updateHUD(state, gameSpeed, buildModeType, currentTab);
+}
+
+function runMissionCheckWithFeedback(): void {
+  const notices = checkMissions(state);
+  if (notices.length > 0) {
+    playSound('cash', state.soundEnabled);
+    notices.forEach((n) => showToast(n.message, n.type));
+  }
+}
+
+function handleTileActivation(index: number): void {
+  const tile = state.grid[index];
+  if (!tile || tile.terrain === 'water' || tile.terrain === 'road') return;
+
+  if (buildModeType) {
+    if (canBuildOnTile(buildModeType, tile)) {
+      const def = BUILDINGS[buildModeType];
+      const cost = getDynamicBuildCost(state, buildModeType);
+      if (state.money < cost) {
+        playSound('error', state.soundEnabled);
+        showToast('Brak wystarczających środków na budowę!', 'error');
+        return;
+      }
+      state.money -= cost;
+      tile.building = {
+        type: buildModeType,
+        level: 1,
+        broken: false,
+        ...(def.isParcel ? { parcelCode: `P${state.nextParcelNum++}` } : {}),
+        ...(def.isFreeZone ? { campers: 0 } : {}),
+        ...(buildModeType === 'sanitary' ? { cleanliness: 100 } : {})
+      };
+
+      playSound('build', state.soundEnabled);
+      spawnFloatingText(state, index, `-${formatMoney(cost)}`, 'rose');
+      showToast(`Zbudowano obiekt: ${def.name}`, 'success');
+      buildModeType = null;
+      runMissionCheckWithFeedback();
+      refreshAllUI();
+      saveGameToStorage(state);
+    } else {
+      playSound('error', state.soundEnabled);
+      showToast('Wybrana działka nie pasuje do strefy lub wymaga wycięcia drzew.', 'warn');
+    }
+    return;
+  }
+
+  playSound('click', state.soundEnabled);
+  if (tile.terrain === 'tree') {
+    openTreeModal(state, tile);
+  } else if (tile.building) {
+    openBuildingModal(state, tile);
+  } else {
+    openEmptyTileModal(tile);
+  }
+}
+
+/* ================= PIN LOCK CONTROLLER ================= */
+
+function setAppShellInert(inert: boolean): void {
+  const shell = document.getElementById('app-shell') as HTMLElement | null;
+  if (!shell) return;
+  shell.inert = inert;
+}
+
+function updatePinDots(isError = false): void {
+  const dotsWrap = document.getElementById('pin-dots');
+  const dots = document.querySelectorAll<HTMLElement>('#pin-dots .pin-dot');
+  if (dotsWrap) {
+    dotsWrap.setAttribute(
+      'aria-label',
+      isError
+        ? 'Błędny kod PIN'
+        : `Wprowadzono ${pinInput.length} z 4 cyfr kodu PIN`
+    );
+  }
+  dots.forEach((dot, idx) => {
+    dot.dataset.filled = idx < pinInput.length ? 'true' : 'false';
+    dot.dataset.error = isError ? 'true' : 'false';
+  });
+}
+
+function unlockPinScreen(silent = false): void {
+  isUnlocked = true;
+  if (!silent) {
+    playSound('cash', state.soundEnabled);
+  }
+  try {
+    sessionStorage.setItem(PIN_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage block
+  }
+  const lockScreen = document.getElementById('pin-lock-screen');
+  if (lockScreen) lockScreen.hidden = true;
+  setAppShellInert(false);
+  lastFrameTime = performance.now();
+}
+
+function lockPinScreen(): void {
+  isUnlocked = false;
+  pinInput = '';
+  try {
+    sessionStorage.removeItem(PIN_SESSION_KEY);
+  } catch {
+    // Ignore storage block
+  }
+  closeModalDialog();
+  const errEl = document.getElementById('pin-error');
+  if (errEl) errEl.textContent = '';
+  updatePinDots(false);
+  const lockScreen = document.getElementById('pin-lock-screen');
+  if (lockScreen) lockScreen.hidden = false;
+  setAppShellInert(true);
+  const firstKey = document.querySelector<HTMLButtonElement>('#pin-lock-screen .pin-key');
+  firstKey?.focus();
+}
+
+function initPinLock(): void {
+  try {
+    if (sessionStorage.getItem(PIN_SESSION_KEY) === '1') {
+      unlockPinScreen(true);
+      return;
+    }
+  } catch {
+    // Ignore storage block
+  }
+  isUnlocked = false;
+  pinInput = '';
+  updatePinDots(false);
+  const lockScreen = document.getElementById('pin-lock-screen');
+  if (lockScreen) lockScreen.hidden = false;
+  setAppShellInert(true);
+}
+
+function pressPinDigit(digit: string): void {
+  if (isUnlocked || pinInput.length >= 4) return;
+  playSound('click', state.soundEnabled);
+  pinInput += digit;
+  const errEl = document.getElementById('pin-error');
+  if (errEl) errEl.textContent = '';
+  updatePinDots(false);
+
+  if (pinInput.length === 4) {
+    if (pinInput === REQUIRED_PIN) {
+      unlockPinScreen(false);
+    } else {
+      playSound('error', state.soundEnabled);
+      updatePinDots(true);
+      if (errEl) errEl.textContent = 'Nieprawidłowy kod PIN. Spróbuj ponownie.';
+      const dotsWrap = document.getElementById('pin-dots');
+      if (dotsWrap) {
+        dotsWrap.classList.remove('pin-shake');
+        void dotsWrap.offsetWidth;
+        dotsWrap.classList.add('pin-shake');
+      }
+      window.setTimeout(() => {
+        pinInput = '';
+        updatePinDots(false);
+      }, 450);
+    }
+  }
+}
+
+/* ================= EVENT DELEGATION ================= */
+
+function bindEvents(): void {
+  // Click delegation across entire document
+  document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    // 1. PIN Keypad
+    const pinDigitBtn = target.closest<HTMLButtonElement>('[data-pin-digit]');
+    if (pinDigitBtn && pinDigitBtn.dataset.pinDigit) {
+      pressPinDigit(pinDigitBtn.dataset.pinDigit);
+      return;
+    }
+    const pinActionBtn = target.closest<HTMLButtonElement>('[data-pin-action]');
+    if (pinActionBtn) {
+      const act = pinActionBtn.dataset.pinAction;
+      playSound('click', state.soundEnabled);
+      if (act === 'clear') pinInput = '';
+      if (act === 'backspace') pinInput = pinInput.slice(0, -1);
+      const errEl = document.getElementById('pin-error');
+      if (errEl) errEl.textContent = '';
+      updatePinDots(false);
+      return;
+    }
+
+    // 2. Map Tile Click
+    const tileHit = target.closest<SVGRectElement>('.map-tile-hit');
+    if (tileHit && tileHit.dataset.tileIndex !== undefined) {
+      handleTileActivation(Number(tileHit.dataset.tileIndex));
+      return;
+    }
+
+    // 3. Bottom Tablist Click
+    const tabBtn = target.closest<HTMLButtonElement>('#main-tablist [role="tab"]');
+    if (tabBtn && tabBtn.dataset.tab) {
+      playSound('click', state.soundEnabled);
+      switchTab(tabBtn.dataset.tab as TabId, false);
+      return;
+    }
+
+    // 4. Generic data-action buttons
+    const actionBtn = target.closest<HTMLElement>('[data-action]');
+    if (!actionBtn) return;
+
+    const action = actionBtn.dataset.action;
+    switch (action) {
+      case 'close-modal':
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        break;
+
+      case 'set-speed':
+        playSound('click', state.soundEnabled);
+        setGameSpeed(Number(actionBtn.dataset.speed || 1));
+        break;
+
+      case 'toggle-zoom':
+        playSound('click', state.soundEnabled);
+        mapZoomed = !mapZoomed;
+        syncZoomButton();
+        break;
+
+      case 'switch-tab':
+        if (actionBtn.dataset.tab) {
+          playSound('click', state.soundEnabled);
+          switchTab(actionBtn.dataset.tab as TabId, true);
+        }
+        break;
+
+      case 'open-build-catalog':
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        switchTab('build', true);
+        break;
+
+      case 'open-settings':
+        playSound('click', state.soundEnabled);
+        openSettingsModal(state);
+        break;
+
+      case 'open-missions':
+        playSound('click', state.soundEnabled);
+        openMissionsModal(state);
+        break;
+
+      case 'open-upgrade-legend':
+        playSound('click', state.soundEnabled);
+        openUpgradeLegendModal(state);
+        break;
+
+      case 'open-prestige':
+        playSound('click', state.soundEnabled);
+        openPrestigeModal(state);
+        break;
+
+      case 'hide-mission-bar':
+        playSound('click', state.soundEnabled);
+        state.missionBarHidden = true;
+        updateHUD(state, gameSpeed, buildModeType, currentTab);
+        saveGameToStorage(state);
+        break;
+
+      case 'show-mission-bar':
+        playSound('click', state.soundEnabled);
+        state.missionBarHidden = false;
+        closeModalDialog();
+        updateHUD(state, gameSpeed, buildModeType, currentTab);
+        saveGameToStorage(state);
+        break;
+
+      case 'start-build': {
+        const bType = actionBtn.dataset.buildType as BuildingType | undefined;
+        if (!bType) break;
+        const def = BUILDINGS[bType];
+        if (def.reqReceptionLvl && getReceptionLevel(state) < def.reqReceptionLvl) {
+          playSound('error', state.soundEnabled);
+          showToast(`Wymaga Recepcji na Poziomie ${def.reqReceptionLvl}.`, 'warn');
+          break;
+        }
+        const cost = getDynamicBuildCost(state, bType);
+        if (state.money < cost) {
+          playSound('error', state.soundEnabled);
+          showToast(`Za mało środków! Potrzebujesz ${formatMoney(cost)}.`, 'error');
+          break;
+        }
+        playSound('click', state.soundEnabled);
+        buildModeType = bType;
+        switchTab('map', false);
+        break;
+      }
+
+      case 'cancel-build':
+        playSound('click', state.soundEnabled);
+        buildModeType = null;
+        refreshAllUI();
+        break;
+
+      case 'clear-tree': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        const tile = state.grid[idx];
+        if (!tile || tile.terrain !== 'tree') break;
+        const cost = getTreeClearCost(state);
+        if (state.money < cost) {
+          playSound('error', state.soundEnabled);
+          showToast(`Potrzebujesz ${formatMoney(cost)} na wycinkę drzew.`, 'error');
+          break;
+        }
+        state.money -= cost;
+        tile.terrain = 'grass';
+        state.stats.treesCleared += 1;
+        playSound('build', state.soundEnabled);
+        closeModalDialog();
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        spawnFloatingText(state, idx, `-${formatMoney(cost)}`, 'amber');
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'clean-sanitary': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        const tile = state.grid[idx];
+        if (!tile || tile.building?.type !== 'sanitary') break;
+        const cost = getSanitaryCleanCost(state, tile.building.level);
+        if (state.money < cost) {
+          playSound('error', state.soundEnabled);
+          showToast(`Brak środków na sprzątanie (${formatMoney(cost)}).`, 'error');
+          break;
+        }
+        state.money -= cost;
+        tile.building.cleanliness = 100;
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        showToast('Sanitariaty posprzątane do 100%!', 'success');
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'repair-building': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        const tile = state.grid[idx];
+        if (!tile?.building?.broken) break;
+        const cost = getRepairCost(state);
+        if (state.money < cost) {
+          playSound('error', state.soundEnabled);
+          showToast(`Potrzebujesz ${formatMoney(cost)} na naprawę usterki.`, 'error');
+          break;
+        }
+        state.money -= cost;
+        tile.building.broken = false;
+        playSound('build', state.soundEnabled);
+        closeModalDialog();
+        showToast('Usterka techniczna usunięta!', 'success');
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'upgrade-building': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        const tile = state.grid[idx];
+        if (!tile?.building) break;
+        const b = tile.building;
+        const def = BUILDINGS[b.type];
+        if (b.level >= 3) break;
+        if (b.level === 2 && b.type === 'reception' && state.rating < 4.0) {
+          playSound('error', state.soundEnabled);
+          showToast('Centrum Powitalne (Lvl 3) wymaga oceny minimum 4.0.', 'warn');
+          break;
+        }
+        if (b.level === 2 && b.type !== 'reception' && getReceptionLevel(state) < 2) {
+          playSound('error', state.soundEnabled);
+          showToast('Ulepszenie do Lvl 3 wymaga Recepcji na Poziomie 2.', 'warn');
+          break;
+        }
+        const cost = getUpgradeCost(state, b.type, b.level);
+        if (cost === null || state.money < cost) {
+          playSound('error', state.soundEnabled);
+          showToast('Za mało gotówki na ulepszenie obiektu.', 'error');
+          break;
+        }
+        state.money -= cost;
+        b.level += 1;
+        state.stats.upgradesDone += 1;
+        playSound('cash', state.soundEnabled);
+        closeModalDialog();
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        spawnFloatingText(state, idx, `LVL ${b.level}!`, 'amber');
+        showToast(`Ulepszono obiekt: ${def.levelNames[b.level - 1]}`, 'success');
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'prompt-demolish': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        playSound('click', state.soundEnabled);
+        openConfirmDemolishModal(state, idx);
+        break;
+      }
+
+      case 'confirm-demolish': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        const tile = state.grid[idx];
+        if (!tile?.building) break;
+        const def = BUILDINGS[tile.building.type];
+        if (!def.canDemolish) break;
+        const refund = getDemolishRefund(state, tile.building.type, tile.building.level);
+        state.money += refund;
+        state.bookings = state.bookings.filter((bk) => bk.tileIndex !== idx);
+        state.pendingBookings = state.pendingBookings.filter((req) => req.tileIndex !== idx);
+        tile.building = null;
+        playSound('build', state.soundEnabled);
+        closeModalDialog();
+        showToast(`Rozebrano ${def.name} (zwrot +${formatMoney(refund)})`, 'info');
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'accept-booking': {
+        const reqId = actionBtn.dataset.bookingId;
+        if (!reqId) break;
+        const res = acceptBookingById(state, reqId);
+        if (!res.ok) {
+          playSound('error', state.soundEnabled);
+          showToast(res.reason || 'Nie udało się zaakceptować rezerwacji.', 'warn');
+        } else {
+          playSound('cash', state.soundEnabled);
+          if (res.booking) {
+            showToast(
+              `Przyjęto rezerwację ${res.booking.parcelCode}! Zaliczka +${formatMoney(res.deposit)}`,
+              'success'
+            );
+            spawnFloatingText(state, res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
+          }
+          runMissionCheckWithFeedback();
+        }
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'reject-booking': {
+        const reqId = actionBtn.dataset.bookingId;
+        if (!reqId) break;
+        if (rejectBookingById(state, reqId)) {
+          playSound('click', state.soundEnabled);
+          refreshAllUI();
+          saveGameToStorage(state);
+        }
+        break;
+      }
+
+      case 'toggle-staff': {
+        const staffId = actionBtn.dataset.staffId as StaffId | undefined;
+        if (!staffId) break;
+        state.staff[staffId] = !state.staff[staffId];
+        if (!state.staff.receptionist) {
+          state.autoAcceptBookings = false;
+        }
+        playSound('click', state.soundEnabled);
+        showToast(
+          state.staff[staffId]
+            ? `Zatrudniono: ${STAFF_DEFS[staffId].name}`
+            : `Zwolniono: ${STAFF_DEFS[staffId].name}`,
+          'info'
+        );
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'start-marketing': {
+        const mId = actionBtn.dataset.marketingId as MarketingId | undefined;
+        const m = MARKETING_DEFS.find((x) => x.id === mId);
+        if (!m) break;
+        if (state.money < m.cost) {
+          playSound('error', state.soundEnabled);
+          showToast('Za mało środków na kampanię promocyjną.', 'error');
+          break;
+        }
+        state.money -= m.cost;
+        state.marketing = { id: m.id, name: m.name, daysLeft: m.duration };
+        state.stats.marketingLaunched += 1;
+        playSound('cash', state.soundEnabled);
+        showToast(`Uruchomiono kampanię: ${m.name}`, 'success');
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'take-loan': {
+        const res = takeEmergencyLoan(state);
+        playSound(res.ok ? 'cash' : 'error', state.soundEnabled);
+        showToast(res.message, res.ok ? 'warn' : 'error');
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'repay-loan': {
+        const res = repayEmergencyLoan(state);
+        playSound(res.ok ? 'cash' : 'error', state.soundEnabled);
+        showToast(res.message, res.ok ? 'success' : 'warn');
+        refreshAllUI();
+        saveGameToStorage(state);
+        break;
+      }
+
+      case 'advance-location': {
+        const next = getNextLocation(state);
+        if (!next || !canAdvanceLocation(state)) {
+          playSound('error', state.soundEnabled);
+          showToast('Nie spełniasz wszystkich warunków wykupu nowej działki.', 'warn');
+          break;
+        }
+        const cur = getCurrentLocation(state);
+        const history = [...state.careerHistory];
+        history.push({
+          level: cur.level,
+          name: cur.name,
+          days: state.day,
+          rating: state.rating,
+          totalRevenue: state.stats.totalRevenue || 0
+        });
+        state = createInitialState({
+          worldLevel: next.level,
+          careerHistory: history,
+          soundEnabled: state.soundEnabled,
+          motionEnabled: state.motionEnabled,
+          theme: state.theme
+        });
+        generateBookingRequest(state);
+        playSound('cash', state.soundEnabled);
+        closeModalDialog();
+        switchTab('map', false);
+        refreshAllUI();
+        saveGameToStorage(state);
+        showToast(
+          `Otwarto nową lokalizację: ${next.name}! Bonus prestiżu +${(next.level - 1) * 12}%`,
+          'success'
+        );
+        break;
+      }
+
+      case 'toggle-sound': {
+        state.soundEnabled = !state.soundEnabled;
+        playSound('click', state.soundEnabled);
+        saveGameToStorage(state);
+        openSettingsModal(state);
+        break;
+      }
+
+      case 'toggle-theme': {
+        state.theme = state.theme === 'day' ? 'night' : 'day';
+        playSound('click', state.soundEnabled);
+        updateHUD(state, gameSpeed, buildModeType, currentTab);
+        saveGameToStorage(state);
+        const modal = document.getElementById('game-modal') as HTMLDialogElement | null;
+        if (modal?.open && actionBtn.id !== 'btn-theme-hud') {
+          openSettingsModal(state);
+        }
+        break;
+      }
+
+      case 'toggle-motion': {
+        state.motionEnabled = !state.motionEnabled;
+        playSound('click', state.soundEnabled);
+        updateHUD(state, gameSpeed, buildModeType, currentTab);
+        saveGameToStorage(state);
+        openSettingsModal(state);
+        break;
+      }
+
+      case 'export-save': {
+        playSound('click', state.soundEnabled);
+        const blob = new Blob([exportSaveJson(state)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `camping-tycoon-dzien-${state.day}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Pobrano kopię zapisu gry (.json).', 'success');
+        break;
+      }
+
+      case 'restore-legacy': {
+        const legacy = findLegacySave();
+        if (!legacy) {
+          showToast('Nie znaleziono starszego zapisu w pamięci przeglądarki.', 'warn');
+          break;
+        }
+        state = legacy.state;
+        saveGameToStorage(state);
+        closeModalDialog();
+        playSound('cash', state.soundEnabled);
+        switchTab('map', false);
+        refreshAllUI();
+        showToast(`Wczytano zapis ze starszej wersji (Dzień ${state.day}).`, 'success');
+        break;
+      }
+
+      case 'lock-pin':
+        playSound('click', state.soundEnabled);
+        lockPinScreen();
+        break;
+
+      case 'prompt-reset':
+        playSound('click', state.soundEnabled);
+        openConfirmResetModal();
+        break;
+
+      case 'confirm-reset': {
+        state = resetGameInStorage({
+          soundEnabled: state.soundEnabled,
+          motionEnabled: state.motionEnabled,
+          theme: state.theme
+        });
+        generateBookingRequest(state);
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        switchTab('map', false);
+        refreshAllUI();
+        showToast('Rozpoczęto nową grę od Dnia 1!', 'info');
+        break;
+      }
+
+      case 'event-choice': {
+        if (!activeEvent) {
+          closeModalDialog();
+          break;
+        }
+        const choice = actionBtn.dataset.choice === 'A' ? 'A' : 'B';
+        const outcome =
+          choice === 'A' ? activeEvent.applyA(state) : activeEvent.applyB(state);
+        activeEvent = null;
+        if (outcome.sound) playSound(outcome.sound, state.soundEnabled);
+        closeModalDialog();
+        setGameSpeed(speedBeforeEvent || 1);
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        saveGameToStorage(state);
+        showToast(outcome.toast, outcome.toastType);
+        break;
+      }
+    }
+  });
+
+  // Range sliders & file input & checkbox delegation
+  document.addEventListener('input', (e) => {
+    const target = e.target as HTMLInputElement | null;
+    if (!target) return;
+    const priceKey = target.dataset.priceKey as PriceKey | undefined;
+    if (priceKey) {
+      state.prices[priceKey] = Number(target.value);
+      updatePriceSliderLiveDOM(state, priceKey);
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const target = e.target as HTMLInputElement | null;
+    if (!target) return;
+
+    if (target.dataset.priceKey) {
+      saveGameToStorage(state);
+      return;
+    }
+
+    if (target.dataset.action === 'toggle-auto-accept') {
+      state.autoAcceptBookings = target.checked;
+      playSound('click', state.soundEnabled);
+      runMissionCheckWithFeedback();
+      updateHUD(state, gameSpeed, buildModeType, currentTab);
+      saveGameToStorage(state);
+      return;
+    }
+
+    if (target.dataset.action === 'import-save-file' && target.files?.[0]) {
+      const file = target.files[0];
+      const feedback = document.getElementById('import-save-feedback');
+      if (feedback) {
+        feedback.textContent = 'Trwa wczytywanie pliku zapisu...';
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = importSaveJson(String(reader.result || ''));
+          state = imported;
+          saveGameToStorage(state);
+          closeModalDialog();
+          playSound('cash', state.soundEnabled);
+          refreshAllUI();
+          showToast(`Wczytano zapis z pliku (Dzień ${state.day})!`, 'success');
+        } catch (err) {
+          playSound('error', state.soundEnabled);
+          if (feedback) {
+            feedback.textContent =
+              err instanceof Error
+                ? err.message
+                : 'Nie udało się odczytać pliku zapisu (.json).';
+          }
+        }
+      };
+      reader.readAsText(file);
+    }
+  });
+
+  // Keyboard support: PIN entry, Tablist Arrow navigation, SVG map tile Enter/Space, Escape build cancel
+  document.addEventListener('keydown', (e) => {
+    if (!isUnlocked) {
+      if (e.key >= '0' && e.key <= '9') {
+        pressPinDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        pinInput = pinInput.slice(0, -1);
+        updatePinDots(false);
+      } else if (e.key === 'Escape') {
+        pinInput = '';
+        updatePinDots(false);
+      }
+      return;
+    }
+
+    // Escape cancels build mode when no modal is open
+    const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
+    if (e.key === 'Escape' && buildModeType && !dialog?.open) {
+      buildModeType = null;
+      refreshAllUI();
+      return;
+    }
+
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (!activeEl) return;
+
+    // ARIA Tablist keyboard navigation (Selection follows focus)
+    if (activeEl.getAttribute('role') === 'tab' && activeEl.closest('#main-tablist')) {
+      const tabs = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('#main-tablist [role="tab"]')
+      );
+      const curIdx = tabs.indexOf(activeEl as HTMLButtonElement);
+      if (curIdx !== -1) {
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+
+        if (nextIdx !== -1) {
+          e.preventDefault();
+          const nextTab = tabs[nextIdx].dataset.tab as TabId | undefined;
+          if (nextTab) {
+            switchTab(nextTab, true);
+          }
+        }
+      }
+      return;
+    }
+
+    // SVG Map Tile Enter (keydown) / Space (prevent scroll on keydown, trigger on keyup per accessibility guide)
+    if (activeEl.classList.contains('map-tile-hit')) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleTileActivation(Number(activeEl.dataset.tileIndex));
+      } else if (e.key === ' ') {
+        e.preventDefault();
+      }
+    }
+  });
+
+  document.addEventListener('keyup', (e) => {
+    if (!isUnlocked) return;
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl?.classList.contains('map-tile-hit') && e.key === ' ') {
+      e.preventDefault();
+      handleTileActivation(Number(activeEl.dataset.tileIndex));
+    }
+  });
+
+  // Restore simulation speed if random event dialog is dismissed with Escape
+  const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
+  dialog?.addEventListener('close', () => {
+    dialog.returnValue = '';
+    if (activeEvent) {
+      activeEvent = null;
+      setGameSpeed(speedBeforeEvent || 1);
+    }
+  });
+}
+
+/* ================= MAIN GAME LOOP ================= */
+
+function gameLoop(now: number): void {
+  const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+  lastFrameTime = now;
+
+  if (isUnlocked && gameSpeed > 0 && state) {
+    state.dayProgress += (dt * gameSpeed) / DAY_DURATION_SEC;
+    tickAccumulator += dt * gameSpeed;
+
+    if (tickAccumulator >= PULSE_INTERVAL_SEC) {
+      tickAccumulator -= PULSE_INTERVAL_SEC;
+      const pulseRes = runSimulationPulse(state);
+      pulseRes.floating.forEach((f) =>
+        spawnFloatingText(state, f.tileIndex, f.text, f.tone)
+      );
+      pulseRes.toasts.forEach((t) => showToast(t.message, t.type));
+      if (pulseRes.missionCompletedCount > 0) {
+        playSound('cash', state.soundEnabled);
+      }
+      if (pulseRes.mapChanged) {
+        renderMap(state, buildModeType);
+      }
+      if (
+        (pulseRes.bookingsChanged && currentTab === 'bookings') ||
+        (pulseRes.mapChanged && currentTab === 'map') ||
+        currentTab === 'office'
+      ) {
+        renderActiveTabPanel(state, currentTab);
+      }
+      updateHUD(state, gameSpeed, buildModeType, currentTab);
+    }
+
+    if (state.dayProgress >= 1) {
+      state.dayProgress = 0;
+      const dayRes = runEndOfDay(state);
+      dayRes.toasts.forEach((t) => showToast(t.message, t.type));
+      if (dayRes.missionCompletedCount > 0) {
+        playSound('cash', state.soundEnabled);
+      }
+      refreshAllUI();
+      saveGameToStorage(state);
+
+      if (dayRes.triggeredEvent) {
+        activeEvent = dayRes.triggeredEvent;
+        speedBeforeEvent = gameSpeed || 1;
+        setGameSpeed(0);
+        openRandomEventModal(activeEvent);
+      }
+    } else {
+      const progressEl = document.getElementById('hud-day-progress');
+      if (progressEl) {
+        progressEl.style.width = `${Math.min(100, Math.round(state.dayProgress * 100))}%`;
+      }
+    }
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+/* ================= BOOTSTRAP ================= */
+
+function bootstrap(): void {
+  const loaded = loadGameFromStorage();
+  state = loaded.state;
+  if (state.day === 1 && state.pendingBookings.length === 0 && state.bookings.length === 0) {
+    generateBookingRequest(state);
+    saveGameToStorage(state);
+  }
+
+  initModalLightDismissFallback();
+  bindEvents();
+  refreshAllUI();
+  initPinLock();
+
+  if (loaded.migratedFromLegacy) {
+    window.setTimeout(() => {
+      showToast(`Zaktualizowano Twój zapis z poprzedniej wersji (Dzień ${state.day})!`, 'success');
+    }, 400);
+  }
+
+  lastFrameTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+bootstrap();

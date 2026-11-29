@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
+import { acceptBookingObject } from '../src/engine/bookings';
+import {
+  calculateBookingFinancials,
+  getDemolishRefund
+} from '../src/engine/economy';
+import { runEndOfDay } from '../src/engine/simulation';
+import {
+  createInitialState,
+  loadGameFromStorage,
+  resetGameInStorage,
+  saveGameToStorage
+} from '../src/engine/state';
+import type { BookingRequest } from '../src/engine/types';
+
+class MemoryStorage implements Storage {
+  private map = new Map<string, string>();
+  get length(): number {
+    return this.map.size;
+  }
+  clear(): void {
+    this.map.clear();
+  }
+  getItem(key: string): string | null {
+    return this.map.has(key) ? this.map.get(key)! : null;
+  }
+  key(index: number): string | null {
+    return Array.from(this.map.keys())[index] ?? null;
+  }
+  removeItem(key: string): void {
+    this.map.delete(key);
+  }
+  setItem(key: string, value: string): void {
+    this.map.set(key, value);
+  }
+}
+
+describe('CampTycoon Engine Fixes & Architecture', () => {
+  it('clears legacy save keys on explicit reset so reload never resurrects old v4/v5 save', () => {
+    const storage = new MemoryStorage();
+    const oldSave = createInitialState();
+    oldSave.day = 14;
+    oldSave.money = 28500;
+
+    // Simulate existing legacy v5 save
+    storage.setItem(LEGACY_SAVE_KEYS[0], JSON.stringify(oldSave));
+
+    const firstLoad = loadGameFromStorage(storage);
+    expect(firstLoad.migratedFromLegacy).toBe(true);
+    expect(firstLoad.state.day).toBe(14);
+
+    // Player explicitly resets game
+    const resetState = resetGameInStorage(
+      { soundEnabled: false, motionEnabled: true, theme: 'night' },
+      storage
+    );
+    expect(resetState.day).toBe(1);
+    expect(resetState.soundEnabled).toBe(false);
+    expect(resetState.theme).toBe('night');
+
+    // Subsequent page reload must keep Day 1 and NOT resurrect Day 14
+    const reloaded = loadGameFromStorage(storage);
+    expect(reloaded.state.day).toBe(1);
+    expect(storage.getItem(LEGACY_SAVE_KEYS[0])).toBeNull();
+    expect(storage.getItem(SAVE_KEY)).not.toBeNull();
+  });
+
+  it('calculates identical prestige-adjusted deposits in UI preview and booking acceptance', () => {
+    const state = createInitialState({ worldLevel: 3 }); // Prestige +24% (1.24x)
+    const parcelTile = state.grid.find((t) => t.building?.type === 'parcel_std')!;
+    const req: BookingRequest = {
+      id: 'bk_test_1',
+      guestName: 'Załoga #104 (rodzina z przyczepą)',
+      vehicleType: 'caravan',
+      tileIndex: parcelTile.index,
+      parcelCode: 'P1',
+      parcelType: 'parcel_std',
+      startDay: 2,
+      nights: 2,
+      pricePerNight: 110,
+      createdDay: 1
+    };
+
+    const preview = calculateBookingFinancials(state, req.pricePerNight, req.nights);
+    const startMoney = state.money;
+    const res = acceptBookingObject(state, req);
+
+    expect(res.ok).toBe(true);
+    expect(res.deposit).toBe(preview.depositAmount);
+    expect(state.money - startMoney).toBe(preview.depositAmount);
+  });
+
+  it('includes upgrade investments in demolish refund', () => {
+    const state = createInitialState({ worldLevel: 1 });
+    const refundLvl1 = getDemolishRefund(state, 'bar', 1);
+    const refundLvl3 = getDemolishRefund(state, 'bar', 3);
+    expect(refundLvl3).toBeGreaterThan(refundLvl1);
+  });
+
+  it('activates bridge credit line automatically instead of soft-locking below zero cash', () => {
+    const state = createInitialState({ worldLevel: 1 });
+    state.money = 10;
+    state.staff.cleaner = true;
+    state.staff.gastro = true;
+    saveGameToStorage(state, new MemoryStorage());
+
+    runEndOfDay(state, () => 0.5);
+    expect(state.money).toBeGreaterThanOrEqual(0);
+    expect(state.emergencyDebt).toBeGreaterThan(0);
+  });
+});

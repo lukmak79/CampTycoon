@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
+  beforeAll(async () => {
+    const htmlPath = path.resolve(process.cwd(), 'index.html');
+    const rawHtml = fs.readFileSync(htmlPath, 'utf-8');
+    const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    document.documentElement.lang = 'pl';
+    document.documentElement.dataset.theme = 'day';
+    document.body.innerHTML = bodyMatch ? bodyMatch[1].replace(/<script[\s\S]*?<\/script>/gi, '') : '';
+
+    // Polyfill HTMLDialogElement showModal/close & scrollIntoView for jsdom
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      };
+    }
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+    }
+
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }));
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+
+    await import('../src/main');
+  });
+
+  it('validates wrong PIN, clear/backspace, and unlocks on 2137', () => {
+    const lockScreen = document.getElementById('pin-lock-screen')!;
+    expect(lockScreen.hidden).toBe(false);
+
+    // Wrong PIN 1111
+    const btn1 = document.querySelector<HTMLButtonElement>('[data-pin-digit="1"]')!;
+    btn1.click();
+    btn1.click();
+    btn1.click();
+    btn1.click();
+    expect(document.getElementById('pin-error')!.textContent).toContain('Nieprawidłowy kod PIN');
+
+    // Clear & Backspace
+    document.querySelector<HTMLButtonElement>('[data-pin-action="clear"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-pin-digit="2"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-pin-digit="9"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-pin-action="backspace"]')!.click();
+
+    // Remaining digits 1, 3, 7 -> unlocks
+    document.querySelector<HTMLButtonElement>('[data-pin-digit="1"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-pin-digit="3"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-pin-digit="7"]')!.click();
+
+    expect(lockScreen.hidden).toBe(true);
+  });
+
+  it('exercises HUD controls: speed, theme toggle, zoom, mission banner & dialog', () => {
+    const pauseBtn = document.getElementById('btn-speed-0')!;
+    const spd2Btn = document.getElementById('btn-speed-2')!;
+    const spd1Btn = document.getElementById('btn-speed-1')!;
+
+    pauseBtn.click();
+    expect(pauseBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(document.body.dataset.paused).toBe('true');
+
+    spd2Btn.click();
+    expect(spd2Btn.getAttribute('aria-pressed')).toBe('true');
+    expect(document.body.dataset.paused).toBe('false');
+
+    spd1Btn.click();
+    expect(spd1Btn.getAttribute('aria-pressed')).toBe('true');
+
+    // Theme toggle Day -> Night -> Day
+    const themeBtn = document.getElementById('btn-theme-hud')!;
+    themeBtn.click();
+    expect(document.documentElement.dataset.theme).toBe('night');
+    themeBtn.click();
+    expect(document.documentElement.dataset.theme).toBe('day');
+
+    // Zoom toggle
+    const zoomBtn = document.getElementById('btn-zoom')!;
+    const stage = document.getElementById('map-stage')!;
+    zoomBtn.click();
+    expect(stage.dataset.zoomed).toBe('true');
+    zoomBtn.click();
+    expect(stage.dataset.zoomed).toBe('false');
+
+    // Mission banner open -> modal -> close
+    document.querySelector<HTMLButtonElement>('[data-action="open-missions"]')!.click();
+    const modal = document.getElementById('game-modal') as HTMLDialogElement;
+    expect(modal.hasAttribute('open')).toBe(true);
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+    expect(modal.hasAttribute('open')).toBe(false);
+
+    // Hide mission banner & restore via missions modal
+    document.querySelector<HTMLButtonElement>('[data-action="hide-mission-bar"]')!.click();
+    expect(document.getElementById('mission-bar')!.hidden).toBe(true);
+    document.getElementById('btn-settings-hud')!.click();
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+  });
+
+  it('exercises SVG map tiles (tree clearing, building inspection) and all 5 tabs', () => {
+    const modal = document.getElementById('game-modal') as HTMLDialogElement;
+
+    // Click a tree tile (row 1, col 0 => index 6)
+    const treeHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="6"]')!;
+    treeHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.textContent).toContain('Wytnij drzewa');
+
+    document.querySelector<HTMLButtonElement>('[data-action="clear-tree"]')!.click();
+    expect(modal.hasAttribute('open')).toBe(false);
+
+    // Click Reception tile (row 6, col 1 => index 37)
+    const recHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="37"]')!;
+    recHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.textContent).toContain('Mała Recepcja');
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+
+    // Switch to Bookings tab (with keyboard ArrowRight as well)
+    const tabMap = document.getElementById('tab-map')!;
+    tabMap.focus();
+    tabMap.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.getElementById('tab-bookings')!.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('panel-bookings')!.hidden).toBe(false);
+
+    const acceptBtn = document.querySelector<HTMLButtonElement>('[data-action="accept-booking"]');
+    if (acceptBtn) {
+      acceptBtn.click();
+    }
+
+    // Switch to Build tab, test legend modal, start build mode, cancel, then place building
+    document.getElementById('tab-build')!.click();
+    expect(document.getElementById('panel-build')!.hidden).toBe(false);
+
+    document.querySelector<HTMLButtonElement>('[data-action="open-upgrade-legend"]')!.click();
+    expect(modal.hasAttribute('open')).toBe(true);
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+
+    const buildFreeBtn = document.querySelector<HTMLButtonElement>(
+      '[data-action="start-build"][data-build-type="free_meadow"]'
+    )!;
+    buildFreeBtn.click();
+    expect(document.getElementById('build-mode-banner')!.hidden).toBe(false);
+
+    document.querySelector<HTMLButtonElement>('[data-action="cancel-build"]')!.click();
+    expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
+
+    // Start build again and place on free zone grass tile (row 2, col 5 => index 17)
+    document.getElementById('tab-build')!.click();
+    document
+      .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="free_meadow"]')!
+      .click();
+    const freeGrassTile = document.querySelector<SVGRectElement>(
+      '.map-tile-hit[data-tile-index="17"]'
+    )!;
+    freeGrassTile.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
+
+    // Switch to Manage tab: slider, staff hire/fire, marketing
+    document.getElementById('tab-manage')!.click();
+    const slider = document.getElementById('price-slider-bar') as HTMLInputElement;
+    slider.value = '48';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(document.getElementById('price-val-bar')!.textContent).toContain('48');
+
+    const staffBtn = document.querySelector<HTMLButtonElement>(
+      '[data-action="toggle-staff"][data-staff-id="cleaner"]'
+    )!;
+    staffBtn.click();
+    expect(
+      document.querySelector<HTMLButtonElement>(
+        '[data-action="toggle-staff"][data-staff-id="cleaner"]'
+      )!.textContent
+    ).toContain('Zwolnij');
+
+    // Switch to Office tab: loan take/repay, prestige modal
+    document.getElementById('tab-office')!.click();
+    document.querySelector<HTMLButtonElement>('[data-action="take-loan"]')!.click();
+    const repayBtn = document.querySelector<HTMLButtonElement>('[data-action="repay-loan"]');
+    expect(repayBtn).not.toBeNull();
+    repayBtn!.click();
+
+    document.querySelector<HTMLButtonElement>('[data-action="open-prestige"]')!.click();
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.textContent).toContain('Wszystkie 5 lokalizacji');
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+
+    // Settings modal: sound toggle, motion toggle, reset confirmation
+    document.getElementById('btn-settings-hud')!.click();
+    document.querySelector<HTMLButtonElement>('[data-action="toggle-sound"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-action="toggle-motion"]')!.click();
+    expect(document.body.dataset.motion).toBe('off');
+    document.querySelector<HTMLButtonElement>('[data-action="prompt-reset"]')!.click();
+    expect(modal.textContent).toContain('Zresetować postęp gry?');
+    document.querySelector<HTMLButtonElement>('[data-action="confirm-reset"]')!.click();
+    expect(document.getElementById('hud-day')!.textContent).toContain('Dzień 1');
+  });
+});

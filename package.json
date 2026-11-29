@@ -1,0 +1,19 @@
+{
+  "name": "camp-tycoon",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ilustrowana gra ekonomiczna o zarządzaniu kempingiem w Polsce i Europie",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}
