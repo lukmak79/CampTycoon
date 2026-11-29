@@ -3,9 +3,10 @@ import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
-  getDemolishRefund
+  getDemolishRefund,
+  getDynamicBuildCost
 } from '../src/engine/economy';
-import { runEndOfDay } from '../src/engine/simulation';
+import { countActiveGuests, runEndOfDay } from '../src/engine/simulation';
 import {
   createInitialState,
   loadGameFromStorage,
@@ -68,13 +69,13 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
 
   it('calculates identical prestige-adjusted deposits in UI preview and booking acceptance', () => {
     const state = createInitialState({ worldLevel: 3 }); // Prestige +24% (1.24x)
-    const parcelTile = state.grid.find((t) => t.building?.type === 'parcel_std')!;
+    const parcelTile = state.grid.find((t) => t.building?.parcelCode === 'P2')!;
     const req: BookingRequest = {
       id: 'bk_test_1',
       guestName: 'Załoga #104 (rodzina z przyczepą)',
       vehicleType: 'caravan',
       tileIndex: parcelTile.index,
-      parcelCode: 'P1',
+      parcelCode: 'P2',
       parcelType: 'parcel_std',
       startDay: 2,
       nights: 2,
@@ -108,5 +109,15 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     runEndOfDay(state, () => 0.5);
     expect(state.money).toBeGreaterThanOrEqual(0);
     expect(state.emergencyDebt).toBeGreaterThan(0);
+  });
+
+  it('starts Day 1 with comfortable budget, zero starter surcharge, and active guests', () => {
+    const state = createInitialState({ worldLevel: 1 });
+    expect(state.money).toBe(8500);
+    expect(getDynamicBuildCost(state, 'free_meadow')).toBe(1200);
+    expect(getDynamicBuildCost(state, 'parcel_std')).toBe(1600);
+    expect(getDynamicBuildCost(state, 'sanitary')).toBe(2200);
+    expect(getDynamicBuildCost(state, 'bar')).toBe(2800);
+    expect(countActiveGuests(state)).toBeGreaterThanOrEqual(5);
   });
 });

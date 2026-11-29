@@ -92,9 +92,15 @@ export function getFreeZoneCapacity(level = 1): number {
   return 2 + Math.max(1, Math.min(3, level));
 }
 
+const STARTER_BUILDING_COUNTS: Partial<Record<BuildingType, number>> = {
+  parcel_std: 2,
+  free_meadow: 2,
+  sanitary: 1
+};
+
 export function getSanitaryCleanCost(state: Pick<GameState, 'worldLevel'>, level = 1): number {
-  const base = level >= 3 ? 70 : level === 2 ? 90 : 120;
-  return Math.round((base * getCurrentLocation(state).upkeepMult) / 10) * 10;
+  const base = level >= 3 ? 45 : level === 2 ? 60 : 80;
+  return Math.round((base * getCurrentLocation(state).upkeepMult) / 5) * 5;
 }
 
 export function getDynamicBuildCost(
@@ -104,7 +110,12 @@ export function getDynamicBuildCost(
   const def = BUILDINGS[type];
   if (!def) return 0;
   const existing = state.grid.filter((t) => t.building?.type === type).length;
-  return Math.round((def.cost * (1 + existing * 0.15) * getCurrentLocation(state).costMult) / 50) * 50;
+  const starterBaseline = STARTER_BUILDING_COUNTS[type] ?? 0;
+  const playerBuiltCopies = Math.max(0, existing - starterBaseline);
+  return (
+    Math.round((def.cost * (1 + playerBuiltCopies * 0.12) * getCurrentLocation(state).costMult) / 50) *
+    50
+  );
 }
 
 export function getDemolishRefund(

@@ -786,6 +786,8 @@ function bindEvents(): void {
           theme: state.theme
         });
         generateBookingRequest(state);
+        generateBookingRequest(state);
+        saveGameToStorage(state);
         playSound('click', state.soundEnabled);
         closeModalDialog();
         switchTab('map', false);
@@ -1020,7 +1022,8 @@ function gameLoop(now: number): void {
 function bootstrap(): void {
   const loaded = loadGameFromStorage();
   state = loaded.state;
-  if (state.day === 1 && state.pendingBookings.length === 0 && state.bookings.length === 0) {
+  if (state.day === 1 && state.pendingBookings.length === 0) {
+    generateBookingRequest(state);
     generateBookingRequest(state);
     saveGameToStorage(state);
   }

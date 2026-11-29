@@ -178,7 +178,7 @@ export function runSimulationPulse(
   // 3. Gastronomy & shop revenue
   const totalGuests = countActiveGuests(state);
   if (totalGuests > 0) {
-    const gastroEff = state.staff.gastro ? 1.0 : 0.5;
+    const gastroEff = state.staff.gastro ? 1.0 : 0.65;
     const gastroFestMult = marketingId === 'gastro_fest' ? 1.45 : 1.0;
 
     const barCount = Math.max(
@@ -362,7 +362,7 @@ export function runEndOfDay(
   });
 
   const activeGuests = countActiveGuests(state);
-  const utilitiesTotal = Math.round((buildingCount * 12 + activeGuests * 10) * loc.upkeepMult);
+  const utilitiesTotal = Math.round((buildingCount * 8 + activeGuests * 6) * loc.upkeepMult);
   const grossToday =
     state.todayFinance.parcel +
     state.todayFinance.free +

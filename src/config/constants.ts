@@ -4,7 +4,7 @@ export const GRID_COLS = 6;
 export const GRID_ROWS = 8;
 export const FREE_ZONE_START_COL = 4;
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SAVE_KEY = 'camping_tycoon_v6';
 export const LEGACY_SAVE_KEYS = [
   'camping_tycoon_v5',
@@ -18,8 +18,8 @@ export const PULSE_INTERVAL_SEC = 2.2;
 export const REQUIRED_PIN = '2137';
 export const PIN_SESSION_KEY = 'camping_tycoon_pin_ok';
 
-export const TREE_CLEAR_COST = 400;
-export const REPAIR_COST = 450;
+export const TREE_CLEAR_COST = 200;
+export const REPAIR_COST = 250;
 export const EMERGENCY_LOAN_AMOUNT = 3000;
 export const EMERGENCY_LOAN_MAX = 6000;
 export const EMERGENCY_DAILY_INTEREST_RATE = 0.04;

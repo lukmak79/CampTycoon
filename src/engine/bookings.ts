@@ -105,7 +105,7 @@ export function generateBookingRequest(
   const chosenTile = parcelTiles[Math.floor(rng() * parcelTiles.length)];
   const building = chosenTile.building!;
   const isPrem = building.type === 'parcel_prem';
-  const startOffset = Math.floor(rng() * 3) + 1;
+  const startOffset = Math.floor(rng() * 3);
   const startDay = state.day + startOffset;
   const nights = Math.floor(rng() * 3) + 1;
 

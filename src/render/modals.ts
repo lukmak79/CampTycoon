@@ -182,7 +182,7 @@ export function openBuildingModal(state: GameState, tile: Tile): void {
   } else if (def.isGastro) {
     const eff = state.staff.gastro
       ? '100% (Obsługa Gastro pracuje)'
-      : '50% (zatrudnij Obsługę Gastro dla pełnych obrotów)';
+      : '65% (zatrudnij Obsługę Gastro dla pełnych obrotów)';
     statusHTML = `<div class="state-box ${state.staff.gastro ? 'state-box-good' : 'state-box-warn'}">
       <strong>Wydajność lokalu:</strong> ${eff}
     </div>`;

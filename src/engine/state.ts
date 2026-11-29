@@ -117,7 +117,22 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
     autoAcceptBookings: false,
     marketing: null,
     pendingBookings: [],
-    bookings: [],
+    bookings: [
+      {
+        id: 'bk_starter_p1',
+        guestName: 'Załoga #102 (przyczepa kempingowa)',
+        vehicleType: 'caravan',
+        tileIndex: 2 * GRID_COLS + 1,
+        parcelCode: 'P1',
+        parcelType: 'parcel_std',
+        startDay: 1,
+        nights: 2,
+        pricePerNight: FAIR_PRICES.parcel_std,
+        createdDay: 1,
+        depositPaid: Math.round(FAIR_PRICES.parcel_std * 2 * 0.3),
+        depositRate: 0.3
+      }
+    ],
     reviews: [
       {
         day: 1,
@@ -154,18 +169,24 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
       ? (raw.grid as Tile[])
       : base.grid;
 
+  const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
+  const savedDay = typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1;
+  const rawMoney =
+    typeof raw.money === 'number' && Number.isFinite(raw.money) ? raw.money : base.money;
+  const rebalanceTopUp = prevVersion < 7 && savedDay <= 4 ? 3000 : 0;
+
   return {
     ...base,
     ...raw,
     version: SAVE_VERSION,
     worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1,
     careerHistory: Array.isArray(raw.careerHistory) ? raw.careerHistory : [],
-    money: typeof raw.money === 'number' && Number.isFinite(raw.money) ? raw.money : base.money,
+    money: rawMoney + rebalanceTopUp,
     emergencyDebt:
       typeof raw.emergencyDebt === 'number' && Number.isFinite(raw.emergencyDebt)
         ? Math.max(0, raw.emergencyDebt)
         : 0,
-    day: typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1,
+    day: savedDay,
     dayProgress:
       typeof raw.dayProgress === 'number' ? Math.max(0, Math.min(0.99, raw.dayProgress)) : 0,
     rating:
