@@ -91,6 +91,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 16px;
@@ -243,7 +247,7 @@ button:not(:disabled):active {
   flex-direction: column;
   width: 100%;
   min-block-size: 100dvh;
-  max-width: 1280px;
+  max-width: 1440px;
   margin-inline: auto;
   background-color: var(--bg-shell);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
@@ -259,10 +263,11 @@ button:not(:disabled):active {
 
 /* ================= TOP HUD HEADER ================= */
 .app-header {
+  flex-shrink: 0;
   background-color: var(--chrome-bg);
   color: var(--chrome-text);
   border-block-end: 2px solid var(--accent-border);
-  padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.65rem, env(safe-area-inset-right, 0px)) 0.55rem max(0.65rem, env(safe-area-inset-left, 0px));
+  padding: max(0.45rem, env(safe-area-inset-top, 0px)) max(0.65rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.65rem, env(safe-area-inset-left, 0px));
   z-index: 20;
 }
 
@@ -447,6 +452,7 @@ button:not(:disabled):active {
 
 /* ================= BANNERS (Missions & Build Mode) ================= */
 .mission-banner {
+  flex-shrink: 0;
   background: var(--bg-subtle);
   border-block-end: 1px solid var(--border-card);
   padding: 0.35rem 0.65rem;
@@ -473,6 +479,7 @@ button:not(:disabled):active {
 }
 
 .build-banner {
+  flex-shrink: 0;
   background: var(--primary-bg);
   color: var(--primary-text);
   border-block-end: 2px solid var(--accent-bg);
@@ -485,7 +492,7 @@ button:not(:disabled):active {
 
 /* ================= MAIN WORKSPACE (Responsive Split on Desktop) ================= */
 .workspace-main {
-  flex: 1;
+  flex: 1 1 0%;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
@@ -495,7 +502,9 @@ button:not(:disabled):active {
 @media (min-width: 1024px) {
   .workspace-main {
     display: grid;
-    grid-template-columns: minmax(420px, 1.08fr) minmax(380px, 0.92fr);
+    grid-template-columns: minmax(400px, 1fr) minmax(440px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
     overflow: hidden;
   }
 }
@@ -511,6 +520,13 @@ button:not(:disabled):active {
   overflow: hidden;
 }
 
+@media (min-width: 1024px) {
+  .map-column {
+    min-block-size: 0;
+    block-size: 100%;
+  }
+}
+
 @media (max-width: 1023px) {
   .map-column[data-mobile-hidden="true"] {
     display: none;
@@ -520,6 +536,7 @@ button:not(:disabled):active {
 #map-viewport {
   width: 100%;
   height: 100%;
+  container-type: size;
   overflow: auto;
   display: flex;
   align-items: center;
@@ -530,19 +547,15 @@ button:not(:disabled):active {
 #map-stage {
   position: relative;
   aspect-ratio: 3 / 4;
-  width: min(100%, 480px);
-  max-height: 100%;
-  transition: width 0.2s ease;
-}
-
-@media (min-width: 1024px) {
-  #map-stage {
-    width: min(92%, 520px);
-  }
+  width: min(calc(100cqi - 1rem), calc((100cqb - 1rem) * 0.75));
+  height: min(calc(100cqb - 1rem), calc((100cqi - 1rem) * 4 / 3));
+  flex-shrink: 0;
+  transition: width 0.2s ease, height 0.2s ease;
 }
 
 #map-stage[data-zoomed="true"] {
   width: 680px;
+  height: 906px;
   max-width: none;
   max-height: none;
 }
@@ -579,6 +592,7 @@ button:not(:disabled):active {
 .panels-column {
   flex: 1;
   min-block-size: 0;
+  block-size: 100%;
   display: flex;
   flex-direction: column;
   background: var(--bg-shell);
@@ -598,14 +612,24 @@ button:not(:disabled):active {
   }
 }
 
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  block-size: 100%;
+}
+
 .tabpanel-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-block-size: 0;
   overflow-y: auto;
-  padding: 0.85rem;
+  padding: 0.9rem;
   padding-block-end: calc(1.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 .panel-header-strip {
+  flex-shrink: 0;
   background: var(--bg-subtle);
   border-block-end: 1px solid var(--border-card);
   padding: 0.65rem 0.85rem;
@@ -901,6 +925,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* ================= BOTTOM TAB NAVIGATION (modern-web-guidance: tabs) ================= */
 .bottom-nav {
+  flex-shrink: 0;
   background: var(--chrome-bg);
   border-block-start: 2px solid var(--accent-border);
   padding: 0.35rem max(0.5rem, env(safe-area-inset-right, 0px)) max(0.45rem, env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
@@ -972,6 +997,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* ================= FOOTER ================= */
 .app-footer {
+  flex-shrink: 0;
   background: var(--chrome-surface);
   color: var(--chrome-sub);
   border-block-start: 1px solid var(--chrome-border);

@@ -68,6 +68,10 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.querySelector<HTMLButtonElement>('[data-pin-digit="7"]')!.click();
 
     expect(lockScreen.hidden).toBe(true);
+    expect(window.getComputedStyle(lockScreen).display).toBe('none');
+    expect(window.getComputedStyle(document.getElementById('panel-map')!).display).toBe('flex');
+    expect(window.getComputedStyle(document.getElementById('panel-bookings')!).display).toBe('none');
+    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
   });
 
   it('exercises HUD controls: speed, theme toggle, zoom, mission banner & dialog', () => {
@@ -159,9 +163,16 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     )!;
     buildFreeBtn.click();
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(false);
+    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('flex');
 
     document.querySelector<HTMLButtonElement>('[data-action="cancel-build"]')!.click();
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
+    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
+
+    const visiblePanels = Array.from(document.querySelectorAll<HTMLElement>('.tab-panel')).filter(
+      (el) => window.getComputedStyle(el).display !== 'none'
+    );
+    expect(visiblePanels).toHaveLength(1);
 
     // Start build again and place on free zone grass tile (row 2, col 5 => index 17)
     document.getElementById('tab-build')!.click();

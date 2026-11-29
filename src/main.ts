@@ -85,6 +85,7 @@ let tickAccumulator = 0;
 
 let pinInput = '';
 let isUnlocked = false;
+let pinResetTimer: number | null = null;
 let activeEvent: RandomEventDef | null = null;
 let speedBeforeEvent = 1;
 
@@ -214,6 +215,7 @@ function setAppShellInert(inert: boolean): void {
 }
 
 function updatePinDots(isError = false): void {
+  if (typeof document === 'undefined') return;
   const dotsWrap = document.getElementById('pin-dots');
   const dots = document.querySelectorAll<HTMLElement>('#pin-dots .pin-dot');
   if (dotsWrap) {
@@ -232,6 +234,10 @@ function updatePinDots(isError = false): void {
 
 function unlockPinScreen(silent = false): void {
   isUnlocked = true;
+  if (pinResetTimer !== null) {
+    window.clearTimeout(pinResetTimer);
+    pinResetTimer = null;
+  }
   if (!silent) {
     playSound('cash', state.soundEnabled);
   }
@@ -303,9 +309,13 @@ function pressPinDigit(digit: string): void {
         void dotsWrap.offsetWidth;
         dotsWrap.classList.add('pin-shake');
       }
-      window.setTimeout(() => {
-        pinInput = '';
-        updatePinDots(false);
+      if (pinResetTimer !== null) window.clearTimeout(pinResetTimer);
+      pinResetTimer = window.setTimeout(() => {
+        pinResetTimer = null;
+        if (!isUnlocked) {
+          pinInput = '';
+          updatePinDots(false);
+        }
       }, 450);
     }
   }
