@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
+import { RANDOM_EVENT_IDS, resolveRandomEvent } from '../src/config/eventsAndReviews';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
@@ -136,5 +137,52 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     const migrated = migrateSaveData(oldSave as unknown as Record<string, unknown>);
     expect(migrated.grid[38].building?.type).toBe('parking');
     expect(migrated.grid.some((t) => t.building?.type === 'bar' && t.building.level === 2)).toBe(true);
+  });
+
+  it('scales random event costs and profits upward with camp expansion and location tier', () => {
+    const starter = createInitialState({ worldLevel: 1 });
+    // Starter camp with a single Lvl 1 Bar so campfire gastro revenue is active
+    starter.grid[21].building = { type: 'bar', level: 1, broken: false };
+
+    const expanded = createInitialState({ worldLevel: 4 });
+    expanded.money = 50000;
+    expanded.rating = 4.85;
+    expanded.staff.gastro = true;
+    // Upgrade existing parcels/meadows and add high-level Gastro, Shop, and Premium Parcels
+    expanded.grid[13].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
+    expanded.grid[14].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
+    expanded.grid[19].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P3' };
+    expanded.grid[20].building = { type: 'parcel_std', level: 3, broken: false, parcelCode: 'P4' };
+    expanded.grid[17].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    expanded.grid[29].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    expanded.grid[35].building = { type: 'free_meadow', level: 3, broken: false, campers: 4 };
+    expanded.grid[21].building = { type: 'bar', level: 3, broken: false };
+    expanded.grid[26].building = { type: 'restaurant', level: 3, broken: false };
+    expanded.grid[27].building = { type: 'shop', level: 3, broken: false };
+
+    // 1. Campfire evening scales both cost and gastro profit, and always yields net profit when gastro exists
+    const campfireStarter = resolveRandomEvent('acoustic_evening', starter);
+    const campfireExpanded = resolveRandomEvent('acoustic_evening', expanded);
+    expect(campfireStarter.costA).toBe(275);
+    expect(campfireExpanded.costA).toBeGreaterThan(campfireStarter.costA * 3);
+    expect(campfireExpanded.rewardA).toBeGreaterThan(campfireStarter.rewardA * 3);
+    expect(campfireExpanded.rewardA).toBeGreaterThan(campfireExpanded.costA);
+
+    const beforeCash = expanded.money;
+    campfireExpanded.applyA(expanded);
+    expect(expanded.money - beforeCash).toBe(campfireExpanded.rewardA - campfireExpanded.costA);
+
+    // 2. Every other event also scales upward in cost or payout on an expanded camp
+    for (const id of RANDOM_EVENT_IDS) {
+      if (id === 'acoustic_evening') continue;
+      const evStart = resolveRandomEvent(id, starter);
+      const evExp = resolveRandomEvent(id, expanded);
+      if (evStart.costA > 0) {
+        expect(evExp.costA).toBeGreaterThan(evStart.costA);
+      }
+      if (evStart.rewardA > 0) {
+        expect(evExp.rewardA).toBeGreaterThan(evStart.rewardA);
+      }
+    }
   });
 });

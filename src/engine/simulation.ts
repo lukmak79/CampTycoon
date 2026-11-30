@@ -5,7 +5,11 @@ import {
   EMERGENCY_LOAN_MAX,
   FAIR_PRICES
 } from '../config/constants';
-import { createSimulatedReview, RANDOM_EVENTS, type RandomEventDef } from '../config/eventsAndReviews';
+import {
+  createSimulatedReview,
+  pickScaledRandomEvent,
+  type RandomEventDef
+} from '../config/eventsAndReviews';
 import { MISSIONS } from '../config/missions';
 import { WEATHERS } from '../config/staffAndMarketing';
 import { generateBookingRequest, getActiveBookingForTile } from './bookings';
@@ -536,7 +540,7 @@ export function runEndOfDay(
 
   let triggeredEvent: RandomEventDef | null = null;
   if (state.day % 3 === 0) {
-    triggeredEvent = RANDOM_EVENTS[Math.floor(rng() * RANDOM_EVENTS.length)];
+    triggeredEvent = pickScaledRandomEvent(state, rng);
   }
 
   return {

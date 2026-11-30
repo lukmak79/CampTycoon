@@ -559,17 +559,35 @@ export function openConfirmResetModal(): void {
   );
 }
 
-export function openRandomEventModal(ev: RandomEventDef): void {
+export function openRandomEventModal(state: GameState, ev: RandomEventDef): void {
+  const canAffordA = state.money >= ev.costA;
+  const shortageNote = !canAffordA
+    ? `<p style="font-size:0.78rem;color:var(--danger-text);font-weight:700;">Brakuje ${formatMoney(ev.costA - state.money)} gotówki na wariant pierwszy.</p>`
+    : '';
+
   openModalDialog(
     ev.title,
     'flag',
     `
       <p style="font-size:0.85rem;color:var(--text-muted);">${ev.desc}</p>
+      ${shortageNote}
       <div class="stack-sm">
-        <button type="button" class="btn-primary w-full" autofocus data-action="event-choice" data-choice="A">
+        <button
+          type="button"
+          class="${canAffordA ? 'btn-primary' : 'btn-secondary'} w-full"
+          ${canAffordA ? 'autofocus' : 'disabled'}
+          data-action="event-choice"
+          data-choice="A"
+        >
           ${ev.optALabel}
         </button>
-        <button type="button" class="btn-secondary w-full" data-action="event-choice" data-choice="B">
+        <button
+          type="button"
+          class="btn-secondary w-full"
+          ${canAffordA ? '' : 'autofocus'}
+          data-action="event-choice"
+          data-choice="B"
+        >
           ${ev.optBLabel}
         </button>
       </div>

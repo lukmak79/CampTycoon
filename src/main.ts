@@ -1104,8 +1104,13 @@ function bindEvents(): void {
   dialog?.addEventListener('close', () => {
     dialog.returnValue = '';
     if (activeEvent) {
+      const ev = activeEvent;
       activeEvent = null;
+      const outcome = ev.applyB(state);
       setGameSpeed(speedBeforeEvent || 1);
+      refreshAllUI();
+      saveGameToStorage(state);
+      showToast(outcome.toast, outcome.toastType);
     }
     if (gienioModalOpen) {
       gienioModalOpen = false;
@@ -1219,7 +1224,7 @@ function gameLoop(now: number): void {
         activeEvent = dayRes.triggeredEvent;
         speedBeforeEvent = gameSpeed || 1;
         setGameSpeed(0);
-        openRandomEventModal(activeEvent);
+        openRandomEventModal(state, activeEvent);
       }
     } else {
       const progressEl = document.getElementById('hud-day-progress');
