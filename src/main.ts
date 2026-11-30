@@ -74,6 +74,7 @@ import {
 } from './render/modals';
 import {
   renderActiveTabPanel,
+  updateOfficePanelLiveInPlace,
   updatePriceSliderLiveDOM
 } from './render/panelsRenderer';
 
@@ -1117,10 +1118,11 @@ function gameLoop(now: number): void {
       }
       if (
         (pulseRes.bookingsChanged && currentTab === 'bookings') ||
-        (pulseRes.mapChanged && currentTab === 'map') ||
-        currentTab === 'office'
+        (pulseRes.mapChanged && currentTab === 'map')
       ) {
         renderActiveTabPanel(state, currentTab, getMapExtraState());
+      } else if (currentTab === 'office') {
+        updateOfficePanelLiveInPlace(state);
       }
       updateHUD(state, gameSpeed, buildModeType, currentTab);
     }

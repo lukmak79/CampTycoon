@@ -203,12 +203,18 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
       )!.textContent
     ).toContain('Zwolnij');
 
-    // Switch to Office tab: loan take/repay, prestige modal
+    // Switch to Office tab: loan take/repay, scroll preservation, prestige modal
     document.getElementById('tab-office')!.click();
+    const officeScroller = document.querySelector<HTMLElement>('#panel-office .tabpanel-scroll')!;
+    officeScroller.scrollTop = 340;
     document.querySelector<HTMLButtonElement>('[data-action="take-loan"]')!.click();
+    expect(document.querySelector('#panel-office .tabpanel-scroll')).toBe(officeScroller);
+    expect(officeScroller.scrollTop).toBe(340);
+
     const repayBtn = document.querySelector<HTMLButtonElement>('[data-action="repay-loan"]');
     expect(repayBtn).not.toBeNull();
     repayBtn!.click();
+    expect(officeScroller.scrollTop).toBe(340);
 
     document.querySelector<HTMLButtonElement>('[data-action="open-prestige"]')!.click();
     expect(modal.hasAttribute('open')).toBe(true);

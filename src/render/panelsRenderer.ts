@@ -506,6 +506,7 @@ export function renderOfficePanel(state: GameState): string {
           state.emergencyDebt > 0
             ? `<button
                  type="button"
+                 id="office-repay-btn"
                  class="btn-primary"
                  style="flex:1;"
                  ${state.money < 1 ? 'disabled' : ''}
@@ -564,11 +565,11 @@ export function renderOfficePanel(state: GameState): string {
 
       <section class="surface-card stack-sm" aria-labelledby="finance-report-heading">
         <h3 id="finance-report-heading" style="font-size:0.95rem;">${finLabel}</h3>
-        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parcele (zaliczki i dopłaty):</span><strong style="color:var(--good-text);">+${formatMoney(fin.parcel)}</strong></div>
-        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Free Zona (wjazdy namiotowe):</span><strong style="color:var(--good-text);">+${formatMoney(fin.free)}</strong></div>
-        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Bar Kempingowy:</span><strong style="color:var(--good-text);">+${formatMoney(fin.bar)}</strong></div>
-        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Restauracja:</span><strong style="color:var(--good-text);">+${formatMoney(fin.restaurant)}</strong></div>
-        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Sklepik:</span><strong style="color:var(--good-text);">+${formatMoney(fin.shop)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parcele (zaliczki i dopłaty):</span><strong id="office-fin-parcel" style="color:var(--good-text);">+${formatMoney(fin.parcel)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Free Zona (wjazdy namiotowe):</span><strong id="office-fin-free" style="color:var(--good-text);">+${formatMoney(fin.free)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Bar Kempingowy:</span><strong id="office-fin-bar" style="color:var(--good-text);">+${formatMoney(fin.bar)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Restauracja:</span><strong id="office-fin-rest" style="color:var(--good-text);">+${formatMoney(fin.restaurant)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Sklepik:</span><strong id="office-fin-shop" style="color:var(--good-text);">+${formatMoney(fin.shop)}</strong></div>
         <hr style="border:0;border-top:1px solid var(--border-card);margin-block:0.2rem;" />
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Utrzymanie budynków:</span><strong style="color:var(--danger-text);">-${formatMoney(fin.upkeep)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Wynagrodzenia kadry:</span><strong style="color:var(--danger-text);">-${formatMoney(fin.staff)}</strong></div>
@@ -582,7 +583,7 @@ export function renderOfficePanel(state: GameState): string {
         <hr style="border:0;border-top:1px solid var(--border-card);margin-block:0.2rem;" />
         <div style="display:flex;justify-content:space-between;font-size:0.92rem;font-weight:800;">
           <span>Wynik netto doby:</span>
-          <span style="color:${net >= 0 ? 'var(--good-text)' : 'var(--danger-text)'};">${net >= 0 ? '+' : ''}${formatMoney(net)}</span>
+          <span id="office-fin-net" style="color:${net >= 0 ? 'var(--good-text)' : 'var(--danger-text)'};">${net >= 0 ? '+' : ''}${formatMoney(net)}</span>
         </div>
       </section>
 
@@ -594,6 +595,79 @@ export function renderOfficePanel(state: GameState): string {
       </section>
     </div>
   `;
+}
+
+function patchPanelPreservingScroll(panelEl: HTMLElement, fullHTML: string): void {
+  const existingHeader = panelEl.querySelector<HTMLElement>(':scope > .panel-header-strip');
+  const existingScroller = panelEl.querySelector<HTMLElement>(':scope > .tabpanel-scroll');
+
+  if (!existingHeader || !existingScroller) {
+    panelEl.innerHTML = fullHTML;
+    return;
+  }
+
+  const activeEl = document.activeElement;
+  if (
+    activeEl instanceof HTMLInputElement &&
+    activeEl.type === 'range' &&
+    existingScroller.contains(activeEl)
+  ) {
+    return;
+  }
+
+  const savedScrollTop = existingScroller.scrollTop;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = fullHTML.trim();
+  const nextHeader = tpl.content.querySelector<HTMLElement>('.panel-header-strip');
+  const nextScroller = tpl.content.querySelector<HTMLElement>('.tabpanel-scroll');
+
+  if (nextHeader && nextScroller) {
+    if (existingHeader.innerHTML !== nextHeader.innerHTML) {
+      existingHeader.innerHTML = nextHeader.innerHTML;
+    }
+    existingScroller.innerHTML = nextScroller.innerHTML;
+    existingScroller.scrollTop = savedScrollTop;
+  } else {
+    panelEl.innerHTML = fullHTML;
+  }
+}
+
+export function updateOfficePanelLiveInPlace(state: GameState): void {
+  const officePanel = document.getElementById('panel-office');
+  if (!officePanel || officePanel.hidden) return;
+
+  if (!state.lastDayFinance) {
+    const fin = state.todayFinance;
+    const totalRev = fin.parcel + fin.free + fin.bar + fin.restaurant + fin.shop;
+    const totalExp =
+      fin.upkeep + fin.staff + (fin.utilities || 0) + (fin.tax || 0) + (fin.loanInterest || 0);
+    const net = totalRev - totalExp;
+
+    const setTxt = (id: string, val: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    setTxt('office-fin-parcel', `+${formatMoney(fin.parcel)}`);
+    setTxt('office-fin-free', `+${formatMoney(fin.free)}`);
+    setTxt('office-fin-bar', `+${formatMoney(fin.bar)}`);
+    setTxt('office-fin-rest', `+${formatMoney(fin.restaurant)}`);
+    setTxt('office-fin-shop', `+${formatMoney(fin.shop)}`);
+
+    const netEl = document.getElementById('office-fin-net');
+    if (netEl) {
+      netEl.textContent = `${net >= 0 ? '+' : ''}${formatMoney(net)}`;
+      netEl.style.color = net >= 0 ? 'var(--good-text)' : 'var(--danger-text)';
+    }
+  }
+
+  if (state.emergencyDebt > 0) {
+    const repayBtn = document.getElementById('office-repay-btn') as HTMLButtonElement | null;
+    if (repayBtn) {
+      repayBtn.disabled = state.money < 1;
+      const payable = Math.min(state.emergencyDebt, Math.max(0, Math.floor(state.money)));
+      repayBtn.textContent = `Spłać z konta (${formatMoney(payable)})`;
+    }
+  }
 }
 
 export function renderActiveTabPanel(
@@ -626,15 +700,15 @@ export function renderActiveTabPanel(
   });
 
   if (activeTab === 'map' && mapPanel) {
-    mapPanel.innerHTML = renderMapOverviewPanel(state, mapExtra);
+    patchPanelPreservingScroll(mapPanel, renderMapOverviewPanel(state, mapExtra));
   } else if (activeTab === 'bookings' && bookingsPanel) {
-    bookingsPanel.innerHTML = renderBookingsPanel(state);
+    patchPanelPreservingScroll(bookingsPanel, renderBookingsPanel(state));
   } else if (activeTab === 'build' && buildPanel) {
-    buildPanel.innerHTML = renderBuildPanel(state);
+    patchPanelPreservingScroll(buildPanel, renderBuildPanel(state));
   } else if (activeTab === 'manage' && managePanel) {
-    managePanel.innerHTML = renderManagePanel(state);
+    patchPanelPreservingScroll(managePanel, renderManagePanel(state));
   } else if (activeTab === 'office' && officePanel) {
-    officePanel.innerHTML = renderOfficePanel(state);
+    patchPanelPreservingScroll(officePanel, renderOfficePanel(state));
   }
 }
 
