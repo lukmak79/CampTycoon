@@ -5,14 +5,24 @@ export type BuildingType =
   | 'parking'
   | 'parcel_std'
   | 'parcel_prem'
+  | 'glamping'
   | 'free_meadow'
+  | 'rental'
   | 'sanitary'
   | 'bar'
   | 'restaurant'
   | 'shop'
   | 'playground';
 
-export type PriceKey = 'parcel_std' | 'parcel_prem' | 'free_meadow' | 'bar' | 'restaurant' | 'shop';
+export type PriceKey =
+  | 'parcel_std'
+  | 'parcel_prem'
+  | 'glamping'
+  | 'free_meadow'
+  | 'rental'
+  | 'bar'
+  | 'restaurant'
+  | 'shop';
 export type StaffId = 'cleaner' | 'handyman' | 'receptionist' | 'gastro';
 export type MarketingId = 'social' | 'camper_portal' | 'gastro_fest';
 export type WeatherId = 'sun' | 'heat' | 'cloudy' | 'rain' | 'storm';
@@ -25,6 +35,8 @@ export type IconName =
   | 'coins'
   | 'star'
   | 'caravan'
+  | 'cabin'
+  | 'kayak'
   | 'sun'
   | 'heat'
   | 'cloud'
@@ -83,6 +95,7 @@ export interface BiomePalette {
   shoreFeature: 'reeds' | 'marina' | 'windbreaks' | 'boulders' | 'peaks';
   treePalette: [string, string, string, string];
   placePhrase: string;
+  rentalRegionalName: string;
 }
 
 export interface LocationDef {
@@ -124,6 +137,8 @@ export interface BuildingDef {
   canDemolish: boolean;
   isParcel?: boolean;
   isFreeZone?: boolean;
+  isGlamping?: boolean;
+  isRental?: boolean;
   isGastro?: boolean;
   levelNames: [string, string, string];
   upgradeCosts: [number, number, number];
@@ -176,8 +191,10 @@ export interface ReviewItem {
 export interface FinanceDay {
   day?: number;
   parcel: number;
+  glamping: number;
   free: number;
   parking: number;
+  rental: number;
   bar: number;
   restaurant: number;
   shop: number;
@@ -203,6 +220,8 @@ export interface GameStats {
   upgradesDone: number;
   marketingLaunched: number;
   gienioVisits?: number;
+  walkerTipsCollected?: number;
+  maxSingleDayRevenue?: number;
 }
 
 export interface ActiveMarketing {
@@ -216,6 +235,7 @@ export interface GameState {
   ownerName: string;
   worldLevel: number;
   careerHistory: CareerRecord[];
+  unlockedTrophies: string[];
   money: number;
   emergencyDebt: number;
   day: number;

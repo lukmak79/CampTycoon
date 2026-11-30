@@ -12,6 +12,7 @@ import {
   getCurrentLocation,
   getDemolishRefund,
   getFreeZoneCapacity,
+  getGlampingCapacity,
   getNextLocation,
   getOwnerAddress,
   getParkingDailyRatePerCar,
@@ -158,6 +159,16 @@ export function openBuildingModal(state: GameState, tile: Tile): void {
       : `<div class="state-box state-box-good">
            <strong>Parcela ${b.parcelCode}</strong> jest wolna i gotowa na przyjęcie rezerwacji.
          </div>`;
+  } else if (def.isGlamping) {
+    const cap = getGlampingCapacity(b.level);
+    statusHTML = `<div class="state-box state-box-good">
+      <strong>Zajęte domki / kopuły:</strong> ${b.campers || 0} / ${cap} (pełna odporność na deszcz i burzę).
+    </div>`;
+  } else if (def.isRental) {
+    const loc = getCurrentLocation(state);
+    statusHTML = `<div class="state-box state-box-good">
+      <strong>Specjalizacja regionalna:</strong> ${loc.biome.rentalRegionalName} (sprzedaje bilety aktywnym gościom i ożywia wodę).
+    </div>`;
   } else if (def.isFreeZone) {
     const cap = getFreeZoneCapacity(b.level);
     statusHTML = `<div class="state-box state-box-good">

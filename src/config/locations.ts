@@ -15,36 +15,39 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.0,
     priceStrictness: 1.0,
     startMoney: 8500,
-    layoutSummary: 'Rzeka na północy, klasyczny podział lewo/prawo (Parcele po lewej, łąka po prawej)',
+    layoutSummary: 'Szerokie zakole rzeki na północy (5 kolumn parceli, 2 kolumny łąki)',
     perkTitle: 'Osłonięta dolina',
     perkDesc: 'Deszcz o 40% rzadziej płoszy namiotowiczów, a wycinka drzew i naprawy są najtańsze.',
     waterTiles: [],
     freeTiles: [
-      [1, 4], [1, 5],
-      [2, 4], [2, 5],
-      [3, 4], [3, 5],
-      [4, 4], [4, 5],
-      [5, 4], [5, 5],
-      [6, 4], [6, 5]
+      [1, 5], [1, 6],
+      [2, 5], [2, 6],
+      [3, 5], [3, 6],
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6],
+      [7, 5], [7, 6]
     ],
     treeTiles: [
       [1, 0],
       [1, 3],
-      [1, 5],
+      [1, 6],
       [3, 0],
       [4, 1],
-      [4, 5],
-      [5, 0]
+      [4, 6],
+      [5, 0],
+      [6, 4],
+      [6, 6]
     ],
     starterParcels: [
       { r: 2, c: 1, type: 'parcel_std' },
       { r: 2, c: 2, type: 'parcel_std' }
     ],
     starterMeadows: [
-      { r: 2, c: 4, campers: 2 },
-      { r: 3, c: 4, campers: 1 }
+      { r: 2, c: 5, campers: 2 },
+      { r: 3, c: 5, campers: 1 }
     ],
-    desc: 'Przyjazny kemping startowy nad spokojną rzeką. Prosty układ i łagodna pogoda pozwalają swobodnie rozwinąć pierwsze pole.',
+    desc: 'Rozległy kemping startowy nad spokojną rzeką (siatka 7x9). Łagodna pogoda i dużo miejsca pod domki oraz przystań kajakową.',
     biome: {
       id: 'river',
       waterStops: ['#1d6d91', '#2e95ba', '#53b8d6'],
@@ -57,7 +60,8 @@ export const LOCATIONS: LocationDef[] = [
       boatVariant: 'kayak',
       shoreFeature: 'reeds',
       treePalette: ['#2d5a32', '#3b7340', '#468548', '#599d55'],
-      placePhrase: 'nad rzeką'
+      placePhrase: 'nad rzeką',
+      rentalRegionalName: 'Przystań Kajakowa'
     }
   },
   {
@@ -76,30 +80,33 @@ export const LOCATIONS: LocationDef[] = [
     startMoney: 10500,
     layoutSummary: 'Półwysep otoczony jeziorem od północy i wschodu z dużą mariną T-kształtną',
     perkTitle: 'Przystań żeglarska',
-    perkDesc: 'Ruch na polach Free Zony +25% oraz +20% wyższe obroty w Barze dzięki załogom z jeziora.',
+    perkDesc: 'Ruch na polach Free Zony +25% oraz +20% wyższe obroty w Barze i Wypożyczalni dzięki żeglarzom.',
     waterTiles: [
-      [1, 4],
-      [1, 5],
-      [2, 5]
+      [1, 5], [1, 6],
+      [2, 6],
+      [3, 6]
     ],
     freeTiles: [
-      [1, 2], [1, 3],
-      [2, 3], [2, 4],
-      [3, 3], [3, 4], [3, 5],
-      [4, 4], [4, 5],
-      [5, 4], [5, 5],
-      [6, 5]
+      [1, 3], [1, 4],
+      [2, 4], [2, 5],
+      [3, 4], [3, 5],
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6],
+      [7, 6]
     ],
     treeTiles: [
       [1, 0],
-      [1, 2],
+      [1, 3],
       [3, 0],
       [3, 5],
       [4, 1],
-      [4, 5],
+      [4, 6],
       [5, 0],
-      [5, 3],
-      [6, 0]
+      [5, 4],
+      [6, 0],
+      [6, 6],
+      [7, 0]
     ],
     starterParcels: [
       { r: 2, c: 1, type: 'parcel_std' },
@@ -122,7 +129,8 @@ export const LOCATIONS: LocationDef[] = [
       boatVariant: 'sailboat',
       shoreFeature: 'marina',
       treePalette: ['#265336', '#336c45', '#448254', '#63a36d'],
-      placePhrase: 'na Mazurach'
+      placePhrase: 'na Mazurach',
+      rentalRegionalName: 'Czarter Żaglówek i Rowerków'
     }
   },
   {
@@ -139,33 +147,34 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.25,
     priceStrictness: 1.08,
     startMoney: 13000,
-    layoutSummary: 'Układ tarasowy góra/dół: wydmy Free Zony przy samej plaży i sosnowy pas parceli niżej',
+    layoutSummary: 'Układ tarasowy góra/dół: wydmy Free Zony przy samej plaży i szeroki sosnowy pas parceli niżej',
     perkTitle: 'Szczyt sezonu plażowego',
     perkDesc: 'W Słoneczne dni i Upał +25% zapytań o rezerwacje i utargu gastro oraz +35% zysku z Parkingu.',
     waterTiles: [
       [1, 0],
-      [1, 5]
+      [1, 6]
     ],
     freeTiles: [
-      [1, 1], [1, 2], [1, 3], [1, 4],
-      [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5]
+      [1, 1], [1, 2], [1, 3], [1, 4], [1, 5],
+      [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [2, 6]
     ],
     treeTiles: [
       [2, 0],
-      [2, 5],
+      [2, 6],
       [3, 0],
-      [3, 4],
       [3, 5],
+      [3, 6],
       [4, 0],
-      [4, 3],
-      [4, 5],
+      [4, 4],
+      [4, 6],
       [5, 0],
-      [5, 4],
-      [6, 5]
+      [5, 5],
+      [6, 1],
+      [6, 6]
     ],
     starterParcels: [
-      { r: 3, c: 1, type: 'parcel_std' },
-      { r: 3, c: 2, type: 'parcel_std' }
+      { r: 3, c: 2, type: 'parcel_std' },
+      { r: 3, c: 3, type: 'parcel_std' }
     ],
     starterMeadows: [
       { r: 2, c: 2, campers: 2 },
@@ -184,7 +193,8 @@ export const LOCATIONS: LocationDef[] = [
       boatVariant: 'cutter',
       shoreFeature: 'windbreaks',
       treePalette: ['#244d38', '#2f6348', '#3c7657', '#538e6c'],
-      placePhrase: 'nad Bałtykiem'
+      placePhrase: 'nad Bałtykiem',
+      rentalRegionalName: 'Baza Desek SUP i Gofrownia'
     }
   },
   {
@@ -207,30 +217,33 @@ export const LOCATIONS: LocationDef[] = [
     waterTiles: [
       [1, 3],
       [2, 3],
-      [3, 3]
+      [3, 3],
+      [4, 3]
     ],
     freeTiles: [
-      [1, 4], [1, 5],
-      [2, 4], [2, 5],
-      [3, 4], [3, 5],
-      [4, 4], [4, 5],
-      [5, 4], [5, 5],
-      [6, 5]
+      [1, 4], [1, 5], [1, 6],
+      [2, 4], [2, 5], [2, 6],
+      [3, 4], [3, 5], [3, 6],
+      [4, 4], [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6],
+      [7, 6]
     ],
     treeTiles: [
       [1, 0],
       [1, 2],
-      [1, 5],
+      [1, 6],
       [2, 0],
-      [2, 5],
+      [2, 6],
       [3, 0],
-      [3, 5],
+      [3, 6],
       [4, 0],
       [4, 2],
-      [4, 5],
+      [4, 6],
       [5, 0],
-      [5, 3],
-      [6, 0]
+      [5, 4],
+      [6, 0],
+      [6, 6]
     ],
     starterParcels: [
       { r: 2, c: 1, type: 'parcel_std' },
@@ -238,7 +251,7 @@ export const LOCATIONS: LocationDef[] = [
     ],
     starterMeadows: [
       { r: 2, c: 4, campers: 2 },
-      { r: 3, c: 4, campers: 2 }
+      { r: 3, c: 5, campers: 2 }
     ],
     desc: 'Górska dolina przedzielona na pół kamienistym potokiem z mostkiem z bali. Zachodni brzeg mieści parcele, a wschodni dzikie obozowisko wśród świerków. Prestiż +36%.',
     biome: {
@@ -253,7 +266,8 @@ export const LOCATIONS: LocationDef[] = [
       boatVariant: 'raft',
       shoreFeature: 'boulders',
       treePalette: ['#1f462c', '#295b3a', '#366e48', '#4b875b'],
-      placePhrase: 'w Bieszczadach'
+      placePhrase: 'w Bieszczadach',
+      rentalRegionalName: 'Baza Rowerów MTB i Pontonów'
     }
   },
   {
@@ -272,39 +286,37 @@ export const LOCATIONS: LocationDef[] = [
     startMoney: 20000,
     layoutSummary: 'Kamienny półwysep VIP otoczony wodami fiordu z trzech stron (na starcie Parcela Premium P1)',
     perkTitle: 'Kurort klasy VIP',
-    perkDesc: 'Parcele Premium i Restauracja generują +20% przychodu, a goście rezerwują dłuższe pobyty (2 do 5 nocy).',
+    perkDesc: 'Parcele Premium, Domki Glampingowe i Restauracja generują +20% przychodu, a goście rezerwują 2 do 5 nocy.',
     waterTiles: [
-      [1, 0],
-      [2, 0],
-      [1, 5],
-      [2, 5]
+      [1, 0], [2, 0], [3, 0],
+      [1, 6], [2, 6], [3, 6]
     ],
     freeTiles: [
-      [3, 4], [3, 5],
-      [4, 4], [4, 5],
-      [5, 5],
-      [6, 5]
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 6],
+      [7, 6]
     ],
     treeTiles: [
       [1, 1],
-      [1, 4],
-      [3, 0],
-      [3, 3],
+      [1, 5],
+      [3, 1],
+      [3, 5],
       [4, 0],
-      [4, 3],
+      [4, 4],
       [5, 0],
-      [5, 3],
       [5, 4],
       [6, 0],
-      [6, 4]
+      [6, 5],
+      [7, 0]
     ],
     starterParcels: [
-      { r: 2, c: 1, type: 'parcel_prem' },
-      { r: 2, c: 2, type: 'parcel_std' }
+      { r: 2, c: 2, type: 'parcel_prem' },
+      { r: 2, c: 3, type: 'parcel_std' }
     ],
     starterMeadows: [
-      { r: 3, c: 4, campers: 2 },
-      { r: 4, c: 5, campers: 1 }
+      { r: 4, c: 5, campers: 2 },
+      { r: 5, c: 6, campers: 1 }
     ],
     desc: 'Spektakularny półwysep wrzynający się między dwa ramiona szmaragdowego fiordu pod ośnieżonymi szczytami Alp. Bonus prestiżu +48%.',
     biome: {
@@ -319,7 +331,8 @@ export const LOCATIONS: LocationDef[] = [
       boatVariant: 'yacht',
       shoreFeature: 'peaks',
       treePalette: ['#193d2d', '#22523d', '#2d684e', '#418264'],
-      placePhrase: 'w Alpach'
+      placePhrase: 'w Alpach',
+      rentalRegionalName: 'Alpejska Sauna i Gorące Banie'
     }
   }
 ];

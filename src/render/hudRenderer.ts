@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../config/buildings';
 import { MISSIONS } from '../config/missions';
+import { getSeasonStatusForDay } from '../config/seasons';
 import { WEATHERS } from '../config/staffAndMarketing';
 import { getActiveBookingForTile } from '../engine/bookings';
 import {
@@ -13,6 +14,14 @@ import {
 import type { ToastNotice } from '../engine/simulation';
 import type { BuildingType, GameState, TabId } from '../engine/types';
 import { iconSvg } from './icons';
+
+export function syncMapEveningState(state: GameState): void {
+  const stage = document.getElementById('map-stage');
+  if (stage) {
+    stage.dataset.evening =
+      state.dayProgress >= 0.72 || state.theme === 'night' ? 'true' : 'false';
+  }
+}
 
 export function updateHUD(
   state: GameState,
@@ -42,6 +51,12 @@ export function updateHUD(
   const ratingEl = document.getElementById('hud-rating');
   if (ratingEl) {
     ratingEl.textContent = `${state.rating.toFixed(1)} / 5.0`;
+  }
+
+  const gateStars = document.getElementById('gate-stars-text');
+  if (gateStars) {
+    const fullStars = Math.max(1, Math.min(5, Math.round(state.rating)));
+    gateStars.textContent = '★'.repeat(fullStars) + '☆'.repeat(5 - fullStars);
   }
 
   const parcels = state.grid.filter((t) => t.building && BUILDINGS[t.building.type].isParcel);
@@ -74,6 +89,21 @@ export function updateHUD(
     const pct = Math.min(100, Math.round(state.dayProgress * 100));
     progressEl.style.width = `${pct}%`;
   }
+
+  const seasonBadge = document.getElementById('hud-season-badge');
+  if (seasonBadge) {
+    const season = getSeasonStatusForDay(state.day);
+    if (season.active) {
+      seasonBadge.dataset.active = 'true';
+      seasonBadge.textContent = `TRWA: ${season.active.shortTag}`;
+    } else {
+      seasonBadge.dataset.active = 'false';
+      const d = season.upcoming.daysUntil;
+      seasonBadge.textContent = `Za ${d} ${d === 1 ? 'dzień' : 'dni'}: ${season.upcoming.festival.shortTag}`;
+    }
+  }
+
+  syncMapEveningState(state);
 
   const weather = WEATHERS[state.weatherIndex] || WEATHERS[0];
   const weatherIconEl = document.getElementById('hud-weather-icon');

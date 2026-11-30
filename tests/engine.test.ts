@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
+import { GRID_COLS, GRID_ROWS, LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
 import { RANDOM_EVENT_IDS, resolveRandomEvent } from '../src/config/eventsAndReviews';
 import { GIENIO_PRANK_IDS, resolveGienioPrank } from '../src/config/gienio';
 import { LOCATIONS } from '../src/config/locations';
 import { computeRoadRouteFromGate, isSegmentOnBiomeRoad } from '../src/config/roadNetworks';
+import { getSeasonStatusForDay } from '../src/config/seasons';
+import { evaluateNewTrophies } from '../src/config/trophies';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
@@ -13,15 +15,16 @@ import {
   getParkingTile,
   sanitizeOwnerName
 } from '../src/engine/economy';
-import { countActiveGuests, runEndOfDay } from '../src/engine/simulation';
+import { countActiveGuests, runEndOfDay, runSimulationPulse } from '../src/engine/simulation';
 import {
   createInitialState,
   loadGameFromStorage,
   migrateSaveData,
+  PARKING_TILE_INDEX,
   resetGameInStorage,
   saveGameToStorage
 } from '../src/engine/state';
-import type { BookingRequest } from '../src/engine/types';
+import type { BookingRequest, Tile } from '../src/engine/types';
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -129,40 +132,42 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(countActiveGuests(state)).toBeGreaterThanOrEqual(5);
   });
 
-  it('places Parking behind the barrier on tile 38 and migrates older saves safely', () => {
+  it('places Parking behind the barrier on tile 52 (7x9) and migrates older 63-tile and 48-tile saves safely', () => {
     const fresh = createInitialState({ worldLevel: 1 });
+    expect(fresh.grid).toHaveLength(GRID_COLS * GRID_ROWS);
     const pTile = getParkingTile(fresh);
-    expect(pTile?.index).toBe(38);
+    expect(pTile?.index).toBe(PARKING_TILE_INDEX);
+    expect(PARKING_TILE_INDEX).toBe(52);
     expect(countParkedCars(fresh)).toEqual({ parked: 3, capacity: 4 });
 
-    // Simulate an older save where the player had built a Bar on tile 38
+    // Simulate a save where the player had built a Bar on Parking tile 52
     const oldSave = createInitialState({ worldLevel: 1 });
-    oldSave.grid[38].building = { type: 'bar', level: 2, broken: false };
+    oldSave.grid[PARKING_TILE_INDEX].building = { type: 'bar', level: 2, broken: false };
     const migrated = migrateSaveData(oldSave as unknown as Record<string, unknown>);
-    expect(migrated.grid[38].building?.type).toBe('parking');
+    expect(migrated.grid[PARKING_TILE_INDEX].building?.type).toBe('parking');
     expect(migrated.grid.some((t) => t.building?.type === 'bar' && t.building.level === 2)).toBe(true);
   });
 
   it('scales random event costs and profits upward with camp expansion and location tier', () => {
     const starter = createInitialState({ worldLevel: 1 });
-    // Starter camp with a single Lvl 1 Bar so campfire gastro revenue is active
-    starter.grid[21].building = { type: 'bar', level: 1, broken: false };
+    // Starter camp with a single Lvl 1 Bar on (3,1) => index 22 so campfire gastro revenue is active
+    starter.grid[22].building = { type: 'bar', level: 1, broken: false };
 
     const expanded = createInitialState({ worldLevel: 4 });
     expanded.money = 50000;
     expanded.rating = 4.85;
     expanded.staff.gastro = true;
-    // Upgrade existing parcels/meadows and add high-level Gastro, Shop, and Premium Parcels
-    expanded.grid[13].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
-    expanded.grid[14].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
-    expanded.grid[19].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P3' };
-    expanded.grid[20].building = { type: 'parcel_std', level: 3, broken: false, parcelCode: 'P4' };
-    expanded.grid[17].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
-    expanded.grid[29].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
-    expanded.grid[35].building = { type: 'free_meadow', level: 3, broken: false, campers: 4 };
-    expanded.grid[21].building = { type: 'bar', level: 3, broken: false };
-    expanded.grid[26].building = { type: 'restaurant', level: 3, broken: false };
-    expanded.grid[27].building = { type: 'shop', level: 3, broken: false };
+    // Upgrade existing parcels/meadows and add high-level Gastro, Shop, Glamping, and Premium Parcels on 7x9
+    expanded.grid[15].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
+    expanded.grid[16].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
+    expanded.grid[22].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P3' };
+    expanded.grid[23].building = { type: 'parcel_std', level: 3, broken: false, parcelCode: 'P4' };
+    expanded.grid[19].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    expanded.grid[26].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    expanded.grid[34].building = { type: 'free_meadow', level: 3, broken: false, campers: 4 };
+    expanded.grid[29].building = { type: 'bar', level: 3, broken: false };
+    expanded.grid[30].building = { type: 'restaurant', level: 3, broken: false };
+    expanded.grid[36].building = { type: 'shop', level: 3, broken: false };
 
     // 1. Campfire evening scales both cost and gastro profit, and always yields net profit when gastro exists
     const campfireStarter = resolveRandomEvent('acoustic_evening', starter);
@@ -194,12 +199,12 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     const starter = createInitialState({ worldLevel: 1 });
     const expanded = createInitialState({ worldLevel: 4 });
     expanded.money = 40000;
-    expanded.grid[13].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
-    expanded.grid[14].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
-    expanded.grid[21].building = { type: 'bar', level: 3, broken: false };
-    expanded.grid[26].building = { type: 'restaurant', level: 3, broken: false };
-    expanded.grid[27].building = { type: 'playground', level: 3, broken: false };
-    expanded.grid[39].building = { type: 'sanitary', level: 3, broken: false, cleanliness: 70 };
+    expanded.grid[15].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
+    expanded.grid[16].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
+    expanded.grid[29].building = { type: 'bar', level: 3, broken: false };
+    expanded.grid[30].building = { type: 'restaurant', level: 3, broken: false };
+    expanded.grid[36].building = { type: 'playground', level: 3, broken: false };
+    expanded.grid[53].building = { type: 'sanitary', level: 3, broken: false, cleanliness: 70 };
 
     for (const id of GIENIO_PRANK_IDS) {
       const pStart = resolveGienioPrank(id, starter);
@@ -248,42 +253,69 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(p1?.building?.type).toBe('parcel_prem');
   });
 
-  it('migrates an existing v8 Level 2 save into the Masurian Peninsula layout without misaligned zones or lost buildings', () => {
-    // Simulate a v8 save on worldLevel 2 that still had the Lv 1 4+2 flat layout
-    const legacyLv2 = createInitialState({ worldLevel: 1 });
-    legacyLv2.version = 8;
-    legacyLv2.worldLevel = 2;
-    legacyLv2.day = 9;
-    legacyLv2.money = 14200;
-    // Player built an extra parcel on (1,4) (which becomes eastern lake bay in v9) and a meadow on (4,4)
-    legacyLv2.grid[1 * 6 + 4].building = {
+  it('migrates an existing 6x8 (48-tile) Level 2 save into the 7x9 Masurian Peninsula layout without misaligned zones or lost buildings', () => {
+    const grid48: Tile[] = Array.from({ length: 48 }, (_, idx) => {
+      const r = Math.floor(idx / 6);
+      const c = idx % 6;
+      return {
+        index: idx,
+        r,
+        c,
+        terrain: r === 0 ? 'water' : r === 7 ? 'road' : 'grass',
+        zone: r === 0 ? 'water' : r === 7 ? 'road' : c >= 4 ? 'free' : 'parcel',
+        building: null
+      };
+    });
+    grid48[6 * 6 + 1].building = { type: 'reception', level: 2, broken: false };
+    grid48[6 * 6 + 2].building = { type: 'parking', level: 1, broken: false };
+    grid48[6 * 6 + 3].building = { type: 'sanitary', level: 1, broken: false, cleanliness: 95 };
+    grid48[2 * 6 + 4].building = { type: 'free_meadow', level: 1, broken: false, campers: 2 };
+    // Player had built P3 Lvl 2 on old (1,4) => index 10 (which maps into eastern lake bay on 7x9)
+    grid48[1 * 6 + 4].building = {
       type: 'parcel_prem',
       level: 2,
       broken: false,
       parcelCode: 'P3'
     };
-    legacyLv2.bookings.push({
-      id: 'bk_mig_p3',
-      guestName: 'Załoga #205',
-      vehicleType: 'camper',
-      tileIndex: 1 * 6 + 4,
-      parcelCode: 'P3',
-      parcelType: 'parcel_prem',
-      startDay: 9,
-      nights: 3,
-      pricePerNight: 240,
-      createdDay: 8,
-      depositPaid: 250,
-      depositRate: 0.35
-    });
 
-    const migrated = migrateSaveData(legacyLv2 as unknown as Record<string, unknown>);
+    const rawLegacyLv2 = {
+      version: 8,
+      ownerName: 'Łukasz',
+      worldLevel: 2,
+      day: 9,
+      money: 14200,
+      grid: grid48,
+      bookings: [
+        {
+          id: 'bk_mig_p3',
+          guestName: 'Załoga #205',
+          vehicleType: 'camper',
+          tileIndex: 1 * 6 + 4,
+          parcelCode: 'P3',
+          parcelType: 'parcel_prem',
+          startDay: 9,
+          nights: 3,
+          pricePerNight: 240,
+          createdDay: 8,
+          depositPaid: 250,
+          depositRate: 0.35
+        }
+      ],
+      pendingBookings: []
+    };
+
+    const migrated = migrateSaveData(rawLegacyLv2 as unknown as Record<string, unknown>);
+    expect(migrated.grid).toHaveLength(63);
     expect(migrated.worldLevel).toBe(2);
     expect(migrated.money).toBe(14200);
-    // Eastern lake bay tiles (1,4), (1,5), (2,5) are now genuine water
-    expect(migrated.grid[1 * 6 + 4].terrain).toBe('water');
-    expect(migrated.grid[1 * 6 + 5].terrain).toBe('water');
-    expect(migrated.grid[2 * 6 + 5].terrain).toBe('water');
+    // Eastern lake bay tiles (1,5), (1,6), (2,6) on 7x9 are genuine water
+    expect(migrated.grid[1 * 7 + 5].terrain).toBe('water');
+    expect(migrated.grid[1 * 7 + 6].terrain).toBe('water');
+    expect(migrated.grid[2 * 7 + 6].terrain).toBe('water');
+
+    // Reception shifted cleanly to (7,2) => 51 and Parking to (7,3) => 52
+    expect(migrated.grid[7 * 7 + 2].building?.type).toBe('reception');
+    expect(migrated.grid[PARKING_TILE_INDEX].building?.type).toBe('parking');
 
     // Relocated P3 Lvl 2 parcel & its booking survived on a valid 'parcel' land tile
     const p3Tile = migrated.grid.find((t) => t.building?.parcelCode === 'P3');
@@ -304,14 +336,14 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     }
   });
 
-  it('routes vehicles strictly along drawn roads (zero grass crossing) for every parcel tile across all 5 levels', () => {
+  it('routes vehicles strictly along drawn roads (zero grass crossing) for every parcel tile across all 5 levels on 7x9', () => {
     for (const loc of LOCATIONS) {
       const s = createInitialState({ worldLevel: loc.level });
-      const parcelZoneTiles = s.grid.filter((t) => t.zone === 'parcel' && t.r >= 1 && t.r <= 6);
+      const parcelZoneTiles = s.grid.filter((t) => t.zone === 'parcel' && t.r >= 1 && t.r <= 7);
 
       for (const tile of parcelZoneTiles) {
-        // Parking (6,2) has its own dedicated apron route
-        if (tile.r === 6 && tile.c === 2) continue;
+        // Parking (7,3) has its own dedicated apron route
+        if (tile.index === PARKING_TILE_INDEX) continue;
 
         const route = computeRoadRouteFromGate(loc.biome.id, tile.index);
         expect(route.length).toBeGreaterThanOrEqual(2);
@@ -335,6 +367,59 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
         expect(Math.abs(pad.x - curb.x) < 0.5 || Math.abs(pad.y - curb.y) < 0.5).toBe(true);
       }
     }
+  });
+
+  it('supports storm-immune Glamping cabins, regional Rental revenue, seasonal festivals, and Trophy unlocks', () => {
+    const state = createInitialState({ ownerName: 'Łukasz', worldLevel: 1 });
+    // Build a Lvl 2 Glamping cabin on (3,1) => 22 and a Lvl 1 Rental marina on (1,4) => 11
+    state.grid[22].building = { type: 'glamping', level: 2, broken: false, campers: 2 };
+    state.grid[11].building = { type: 'rental', level: 1, broken: false };
+
+    // Force heavy storm (weatherIndex = 4) and trigger pulse
+    state.weatherIndex = 4;
+    runSimulationPulse(state, () => 0.05);
+
+    // Glamping never loses campers in a storm (in fact can check in up to Lvl 2 cap = 3)
+    expect(state.grid[22].building?.campers).toBeGreaterThanOrEqual(2);
+    // Rental still earns or stays ready; in fair weather (weatherIndex = 0) Rental earns ticket cash
+    state.weatherIndex = 0;
+    runSimulationPulse(state, () => 0.05);
+    expect(state.todayFinance.rental).toBeGreaterThan(0);
+
+    // End of day settles Glamping renewal revenue into closed lastDayFinance report
+    runEndOfDay(state, () => 0.4);
+    expect(state.lastDayFinance).not.toBeNull();
+    expect(state.lastDayFinance?.glamping).toBeGreaterThan(0);
+
+    // Seasonal calendar cycles through Majówka (days 4-5), Szczyt lata (9-10), and Złoty Weekend (13-14)
+    expect(getSeasonStatusForDay(1).active).toBeNull();
+    expect(getSeasonStatusForDay(1).upcoming.festival.id).toBe('majowka');
+    expect(getSeasonStatusForDay(4).active?.id).toBe('majowka');
+    expect(getSeasonStatusForDay(9).active?.id).toBe('wakacje_szczyt');
+    expect(getSeasonStatusForDay(14).active?.id).toBe('zloty_weekend');
+    expect(getSeasonStatusForDay(18).active?.id).toBe('majowka');
+
+    // Trophies unlock cleanly without duplicates
+    expect(state.unlockedTrophies).toEqual(
+      expect.arrayContaining(['glamping_empire', 'water_admiral'])
+    );
+    state.day = 6;
+    state.rating = 4.9;
+    state.stats.walkerTipsCollected = 3;
+    const newlyUnlocked = evaluateNewTrophies(state).map((t) => t.id);
+    expect(newlyUnlocked).toEqual(
+      expect.arrayContaining(['first_week', 'happy_strollers', 'five_stars'])
+    );
+    expect(state.unlockedTrophies).toEqual(
+      expect.arrayContaining([
+        'first_week',
+        'glamping_empire',
+        'water_admiral',
+        'happy_strollers',
+        'five_stars'
+      ])
+    );
+    expect(evaluateNewTrophies(state)).toHaveLength(0);
   });
 
   it('sanitizes ownerName and addresses the owner by name in Gienio, events, reviews, and end-of-day reports', () => {

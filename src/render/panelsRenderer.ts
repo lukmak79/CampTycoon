@@ -5,7 +5,9 @@ import {
 } from '../config/constants';
 import { LOCATIONS } from '../config/locations';
 import { MISSIONS } from '../config/missions';
+import { getSeasonStatusForDay } from '../config/seasons';
 import { MARKETING_DEFS, STAFF_DEFS } from '../config/staffAndMarketing';
+import { TROPHIES } from '../config/trophies';
 import { getActiveBookingForTile } from '../engine/bookings';
 import {
   calculateBookingFinancials,
@@ -14,6 +16,7 @@ import {
   getBuildingUpkeep,
   getCurrentLocation,
   getDynamicBuildCost,
+  getGlampingCapacity,
   getNextLocation,
   getOwnerAddress,
   getPrestigeRevenueMult,
@@ -47,6 +50,16 @@ export function renderMapOverviewPanel(
   const brokenTiles = state.grid.filter((t) => t.building?.broken);
   const treesLeft = state.grid.filter((t) => t.terrain === 'tree').length;
   const gienioVisits = state.stats.gienioVisits || 0;
+  const season = getSeasonStatusForDay(state.day);
+  const glampingTiles = state.grid.filter((t) => t.building?.type === 'glamping');
+  const glampingGuests = glampingTiles.reduce((s, t) => s + (t.building?.campers || 0), 0);
+  const glampingCap = glampingTiles.reduce(
+    (s, t) => s + getGlampingCapacity(t.building?.level || 1),
+    0
+  );
+  const rentalCount = state.grid.filter(
+    (t) => t.building?.type === 'rental' && !t.building.broken
+  ).length;
   const activeMission =
     state.missionIndex < MISSIONS.length ? MISSIONS[state.missionIndex] : null;
 
@@ -106,6 +119,41 @@ export function renderMapOverviewPanel(
         </div>
         <p style="font-size:0.83rem;color:var(--text-main);">${loc.perkDesc}</p>
         <p style="font-size:0.78rem;color:var(--text-muted);">Układ terenu: ${loc.layoutSummary} (drzew na polu: ${treesLeft}).</p>
+      </div>
+
+      <div class="${season.active ? 'state-box state-box-good' : 'surface-card'} stack-sm">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong style="font-size:0.88rem;display:inline-flex;align-items:center;gap:0.35rem;">
+            ${iconSvg('calendar', 'ui-icon-sm')}
+            ${season.active ? `TRWA: ${season.active.name}` : 'Kalendarz Sezonu'}
+          </strong>
+          <span class="status-chip ${season.active ? 'chip-good' : 'chip-fair'}">
+            ${
+              season.active
+                ? season.active.shortTag
+                : `Za ${season.upcoming.daysUntil} ${season.upcoming.daysUntil === 1 ? 'dzień' : 'dni'}: ${season.upcoming.festival.shortTag}`
+            }
+          </span>
+        </div>
+        <p style="font-size:0.79rem;color:${season.active ? 'var(--good-text)' : 'var(--text-muted)'};">
+          ${season.active ? season.active.desc : `Zbliża się ${season.upcoming.festival.name}: przygotuj wolne parcele, Domki i Wypożyczalnię!`}
+        </p>
+        ${
+          glampingTiles.length > 0 || rentalCount > 0
+            ? `<div style="display:flex;flex-wrap:wrap;gap:0.4rem;padding-top:0.15rem;">
+                 ${
+                   glampingTiles.length > 0
+                     ? `<span class="status-chip chip-fair">${iconSvg('cabin', 'ui-icon-sm')} Domki: ${glampingGuests}/${glampingCap} załóg</span>`
+                     : ''
+                 }
+                 ${
+                   rentalCount > 0
+                     ? `<span class="status-chip chip-good">${iconSvg('kayak', 'ui-icon-sm')} ${loc.biome.rentalRegionalName} (${rentalCount}x)</span>`
+                     : ''
+                 }
+               </div>`
+            : ''
+        }
       </div>
 
       ${
@@ -481,7 +529,14 @@ export function renderOfficePanel(state: GameState): string {
     : `Bieżący Dzień ${state.day} (w trakcie rozliczenia)`;
 
   const totalRev =
-    fin.parcel + fin.free + (fin.parking || 0) + fin.bar + fin.restaurant + fin.shop;
+    fin.parcel +
+    (fin.glamping || 0) +
+    fin.free +
+    (fin.parking || 0) +
+    (fin.rental || 0) +
+    fin.bar +
+    fin.restaurant +
+    fin.shop;
   const utilities = fin.utilities || 0;
   const tax = fin.tax || 0;
   const loanInterest = fin.loanInterest || 0;
@@ -489,6 +544,21 @@ export function renderOfficePanel(state: GameState): string {
   const net = totalRev - totalExp;
 
   const readyToAdvance = canAdvanceLocation(state);
+  const unlockedSet = new Set(state.unlockedTrophies || []);
+  const trophiesHTML = TROPHIES.map((tr) => {
+    const unlocked = unlockedSet.has(tr.id);
+    return `
+      <div class="${unlocked ? 'state-box state-box-good' : 'surface-card'} stack-sm" style="padding:0.68rem 0.8rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;">
+          <strong style="font-size:0.84rem;display:inline-flex;align-items:center;gap:0.35rem;">
+            ${iconSvg(unlocked ? 'trophy' : 'lock', 'ui-icon-sm')} ${tr.title}
+          </strong>
+          <span class="status-chip ${unlocked ? 'chip-good' : 'chip-fair'}">${unlocked ? 'Zdobyto' : 'Cel'}</span>
+        </div>
+        <p style="font-size:0.77rem;color:${unlocked ? 'var(--good-text)' : 'var(--text-muted)'};">${tr.desc}</p>
+      </div>
+    `;
+  }).join('');
 
   const creditSection = `
     <div class="surface-card stack-sm">
@@ -577,8 +647,10 @@ export function renderOfficePanel(state: GameState): string {
       <section class="surface-card stack-sm" aria-labelledby="finance-report-heading">
         <h3 id="finance-report-heading" style="font-size:0.95rem;">${finLabel}</h3>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parcele (zaliczki i dopłaty):</span><strong id="office-fin-parcel" style="color:var(--good-text);">+${formatMoney(fin.parcel)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Domki i Glamping:</span><strong id="office-fin-glamping" style="color:var(--good-text);">+${formatMoney(fin.glamping || 0)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Free Zona (wjazdy namiotowe):</span><strong id="office-fin-free" style="color:var(--good-text);">+${formatMoney(fin.free)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parking za szlabanem:</span><strong id="office-fin-parking" style="color:var(--good-text);">+${formatMoney(fin.parking || 0)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Przystań i Wypożyczalnia:</span><strong id="office-fin-rental" style="color:var(--good-text);">+${formatMoney(fin.rental || 0)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Bar Kempingowy:</span><strong id="office-fin-bar" style="color:var(--good-text);">+${formatMoney(fin.bar)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Restauracja:</span><strong id="office-fin-rest" style="color:var(--good-text);">+${formatMoney(fin.restaurant)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Sklepik:</span><strong id="office-fin-shop" style="color:var(--good-text);">+${formatMoney(fin.shop)}</strong></div>
@@ -600,6 +672,18 @@ export function renderOfficePanel(state: GameState): string {
       </section>
 
       ${creditSection}
+
+      <section class="stack-sm" aria-labelledby="trophies-heading">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <h3 id="trophies-heading" style="font-size:0.95rem;display:inline-flex;align-items:center;gap:0.35rem;">
+            ${iconSvg('trophy', 'ui-icon-sm')} Gablota Pucharów i Odznak
+          </h3>
+          <span class="status-chip chip-good">${unlockedSet.size}/${TROPHIES.length} zdobytych</span>
+        </div>
+        <div class="responsive-card-grid">
+          ${trophiesHTML}
+        </div>
+      </section>
 
       <section class="stack-sm" aria-labelledby="reviews-heading">
         <h3 id="reviews-heading" style="font-size:0.95rem;">Dziennik symulowanych wpisów gości (średnia ${state.rating.toFixed(1)}/5.0)</h3>
@@ -651,7 +735,14 @@ export function updateOfficePanelLiveInPlace(state: GameState): void {
   if (!state.lastDayFinance) {
     const fin = state.todayFinance;
     const totalRev =
-    fin.parcel + fin.free + (fin.parking || 0) + fin.bar + fin.restaurant + fin.shop;
+      fin.parcel +
+      (fin.glamping || 0) +
+      fin.free +
+      (fin.parking || 0) +
+      (fin.rental || 0) +
+      fin.bar +
+      fin.restaurant +
+      fin.shop;
     const totalExp =
       fin.upkeep + fin.staff + (fin.utilities || 0) + (fin.tax || 0) + (fin.loanInterest || 0);
     const net = totalRev - totalExp;
@@ -661,8 +752,10 @@ export function updateOfficePanelLiveInPlace(state: GameState): void {
       if (el) el.textContent = val;
     };
     setTxt('office-fin-parcel', `+${formatMoney(fin.parcel)}`);
+    setTxt('office-fin-glamping', `+${formatMoney(fin.glamping || 0)}`);
     setTxt('office-fin-free', `+${formatMoney(fin.free)}`);
     setTxt('office-fin-parking', `+${formatMoney(fin.parking || 0)}`);
+    setTxt('office-fin-rental', `+${formatMoney(fin.rental || 0)}`);
     setTxt('office-fin-bar', `+${formatMoney(fin.bar)}`);
     setTxt('office-fin-rest', `+${formatMoney(fin.restaurant)}`);
     setTxt('office-fin-shop', `+${formatMoney(fin.shop)}`);

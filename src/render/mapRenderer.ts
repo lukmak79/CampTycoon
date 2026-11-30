@@ -5,7 +5,8 @@ import {
   canBuildOnTile,
   countParkedCars,
   getCurrentLocation,
-  getFreeZoneCapacity
+  getFreeZoneCapacity,
+  getGlampingCapacity
 } from '../engine/economy';
 import type { FloatingBubble } from '../engine/simulation';
 import type { BuildingType, GameState, Tile } from '../engine/types';
@@ -13,6 +14,7 @@ import {
   getBiomePathsSVG,
   getBiomeWaterSceneSVG,
   getBuildingSVG,
+  getLanternsSVG,
   getTreeSVG
 } from './svgSprites';
 import { setActiveTrafficBiome } from './trafficSystem';
@@ -45,6 +47,9 @@ function describeTileForAssistiveTech(
     if (def.isParcel) {
       const bk = getActiveBookingForTile(state, tile.index, state.day);
       return `${pos}: ${lvlName} ${b.parcelCode || ''} (${bk ? 'zajęta' : 'wolna'}${fault})`;
+    }
+    if (def.isGlamping) {
+      return `${pos}: ${lvlName} (${b.campers || 0} z ${getGlampingCapacity(b.level)} domków zajętych${fault})`;
     }
     if (def.isFreeZone) {
       return `${pos}: ${lvlName} (${b.campers || 0} z ${getFreeZoneCapacity(b.level)} ekip${fault})`;
@@ -84,7 +89,6 @@ function buildZoneTurfAndFence(state: GameState): { turfHTML: string; fenceHTML:
       }
     }
 
-    // Check right neighbor for exact vertical zone boundary
     if (tile.c < GRID_COLS - 1) {
       const right = state.grid[tile.r * GRID_COLS + (tile.c + 1)];
       if (isLandZone(right) && right.zone !== tile.zone) {
@@ -97,7 +101,6 @@ function buildZoneTurfAndFence(state: GameState): { turfHTML: string; fenceHTML:
       }
     }
 
-    // Check bottom neighbor for exact horizontal zone boundary
     if (tile.r < GRID_ROWS - 2) {
       const bottom = state.grid[(tile.r + 1) * GRID_COLS + tile.c];
       if (isLandZone(bottom) && bottom.zone !== tile.zone) {
@@ -123,15 +126,15 @@ function getZoneHeaderCoords(biomeId: string): {
 } {
   switch (biomeId) {
     case 'lake':
-      return { parcelX: 112, parcelY: 118, freeX: 305, freeY: 118, freeLabel: 'FREE ZONA' };
+      return { parcelX: 150, parcelY: 118, freeX: 400, freeY: 118, freeLabel: 'FREE ZONA' };
     case 'baltic':
-      return { parcelX: 300, parcelY: 320, freeX: 300, freeY: 118, freeLabel: 'FREE ZONA (WYDMY)' };
+      return { parcelX: 350, parcelY: 320, freeX: 350, freeY: 118, freeLabel: 'FREE ZONA (WYDMY)' };
     case 'mountains':
-      return { parcelX: 150, parcelY: 118, freeX: 500, freeY: 118, freeLabel: 'FREE ZONA' };
+      return { parcelX: 150, parcelY: 118, freeX: 550, freeY: 118, freeLabel: 'FREE ZONA' };
     case 'alps':
-      return { parcelX: 300, parcelY: 118, freeX: 500, freeY: 318, freeLabel: 'FREE VIP' };
+      return { parcelX: 350, parcelY: 118, freeX: 600, freeY: 418, freeLabel: 'FREE VIP' };
     default:
-      return { parcelX: 200, parcelY: 118, freeX: 500, freeY: 118, freeLabel: 'FREE ZONA' };
+      return { parcelX: 250, parcelY: 118, freeX: 600, freeY: 118, freeLabel: 'FREE ZONA' };
   }
 }
 
@@ -164,14 +167,23 @@ export function applyBiomeToMapSVG(state: GameState): void {
   if (free1) free1.setAttribute('stop-color', b.freeMeadowStops[1]);
   if (free2) free2.setAttribute('stop-color', b.freeMeadowStops[2]);
 
+  const rentalBoats = state.grid
+    .filter((t) => t.building?.type === 'rental' && !t.building.broken)
+    .reduce((sum, t) => sum + (t.building?.level || 0), 0);
+
   const riverLayer = document.getElementById('layer-river');
   if (riverLayer) {
-    riverLayer.innerHTML = getBiomeWaterSceneSVG(b);
+    riverLayer.innerHTML = getBiomeWaterSceneSVG(b, rentalBoats);
   }
 
   const pathsGroup = document.getElementById('layer-paths');
   if (pathsGroup) {
     pathsGroup.innerHTML = getBiomePathsSVG(b);
+  }
+
+  const lanternsGroup = document.getElementById('layer-lanterns');
+  if (lanternsGroup) {
+    lanternsGroup.innerHTML = getLanternsSVG(b);
   }
 
   const { turfHTML, fenceHTML } = buildZoneTurfAndFence(state);
@@ -186,6 +198,12 @@ export function applyBiomeToMapSVG(state: GameState): void {
 
   const waterLbl = document.getElementById('map-water-label');
   if (waterLbl) waterLbl.textContent = loc.waterLabel;
+
+  const starsEl = document.getElementById('gate-stars-text');
+  if (starsEl) {
+    const fullStars = Math.max(1, Math.min(5, Math.round(state.rating)));
+    starsEl.textContent = `${'★'.repeat(fullStars)}${'☆'.repeat(5 - fullStars)}`;
+  }
 
   const coords = getZoneHeaderCoords(b.id);
   const parcelLbl = document.getElementById('label-parcel-zone');
@@ -234,7 +252,8 @@ export function renderMap(
         activeBooking,
         campers: b.campers || 0,
         parkedCars: parkingStats.parked,
-        parkingCapacity: parkingStats.capacity
+        parkingCapacity: parkingStats.capacity,
+        biomeId: biome.id
       });
 
       if (b.type === 'sanitary') {
@@ -299,6 +318,24 @@ export function renderMap(
   intLayer.innerHTML = intHTML;
 }
 
+export function spawnFloatingPointText(
+  xPct: number,
+  yPct: number,
+  text: string,
+  tone: FloatingBubble['tone'] = 'amber'
+): void {
+  const layer = document.getElementById('floating-layer');
+  if (!layer || layer.offsetParent === null) return;
+
+  const el = document.createElement('div');
+  el.className = `floating-text ${TONE_CLASS[tone]}`;
+  el.textContent = text;
+  el.style.left = `${xPct}%`;
+  el.style.top = `${yPct}%`;
+  layer.appendChild(el);
+  window.setTimeout(() => el.remove(), 1650);
+}
+
 const TONE_CLASS: Record<FloatingBubble['tone'], string> = {
   emerald: 'bubble-emerald',
   lime: 'bubble-lime',
@@ -314,16 +351,12 @@ export function spawnFloatingText(
   text: string,
   tone: FloatingBubble['tone'] = 'amber'
 ): void {
-  const layer = document.getElementById('floating-layer');
-  if (!layer || layer.offsetParent === null) return;
   const tile = state.grid[tileIndex];
   if (!tile) return;
-
-  const el = document.createElement('div');
-  el.className = `floating-text ${TONE_CLASS[tone]}`;
-  el.textContent = text;
-  el.style.left = `${((tile.c + 0.5) / GRID_COLS) * 100}%`;
-  el.style.top = `${((tile.r + 0.35) / GRID_ROWS) * 100}%`;
-  layer.appendChild(el);
-  window.setTimeout(() => el.remove(), 1650);
+  spawnFloatingPointText(
+    ((tile.c + 0.5) / GRID_COLS) * 100,
+    ((tile.r + 0.35) / GRID_ROWS) * 100,
+    text,
+    tone
+  );
 }

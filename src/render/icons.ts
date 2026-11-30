@@ -5,6 +5,8 @@ const ICON_PATHS: Record<IconName, string> = {
   coins: '<ellipse cx="12" cy="7" rx="7" ry="3.5"/><path d="M5 7v5c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5V7"/><path d="M5 12v5c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5v-5"/>',
   star: '<polygon points="12,3 14.9,8.8 21.3,9.7 16.6,14.2 17.8,20.6 12,17.6 6.2,20.6 7.4,14.2 2.7,9.7 9.1,8.8"/>',
   caravan: '<rect x="2.5" y="7" width="16" height="10" rx="3"/><circle cx="8" cy="18" r="2"/><line x1="18.5" y1="15" x2="22" y2="15"/><rect x="6" y="10" width="5" height="4" rx="1"/>',
+  cabin: '<polygon points="12,3 3,13 6,13 6,20 18,20 18,13 21,13"/><rect x="10" y="14" width="4" height="6"/>',
+  kayak: '<ellipse cx="12" cy="13" rx="9.5" ry="3.5"/><ellipse cx="12" cy="13" rx="3.5" ry="1.6"/><line x1="7" y1="6" x2="17" y2="20"/>',
   sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   heat: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><circle cx="12" cy="17.5" r="1.5"/>',
   cloud: '<path d="M6.5 19h11a4.5 4.5 0 0 0 .7-8.9A6 6 0 0 0 6.3 9a4 4 0 0 0 .2 10z"/>',

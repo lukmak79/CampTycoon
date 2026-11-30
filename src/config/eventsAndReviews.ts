@@ -109,8 +109,12 @@ export function getCampEventMetrics(state: GameState): CampEventMetrics {
       } else if (b.type === 'shop') {
         gastroPower += 0.65 * b.level;
         shopLevels += b.level;
-      } else if (b.type === 'playground') {
+      } else if (b.type === 'playground' || b.type === 'rental') {
         amenityLevels += b.level;
+      } else if (b.type === 'glamping') {
+        amenityLevels += b.level;
+        parcelPower += 1.2 * b.level;
+        freeGuests += (b.campers || 0) * 2;
       }
     }
   }

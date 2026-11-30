@@ -11,7 +11,9 @@ import {
   type RandomEventDef
 } from '../config/eventsAndReviews';
 import { MISSIONS } from '../config/missions';
+import { getSeasonStatusForDay } from '../config/seasons';
 import { WEATHERS } from '../config/staffAndMarketing';
+import { evaluateNewTrophies } from '../config/trophies';
 import { generateBookingRequest, getActiveBookingForTile } from './bookings';
 import {
   calculateBookingFinancials,
@@ -20,6 +22,7 @@ import {
   getBuildingUpkeep,
   getCurrentLocation,
   getFreeZoneCapacity,
+  getGlampingCapacity,
   getOwnerAddress,
   getParkingDailyRatePerCar,
   getParkingTile,
@@ -28,7 +31,7 @@ import {
   getReceptionLevel,
   getStaffDailyCost
 } from './economy';
-import { createEmptyFinanceDay } from './state';
+import { createEmptyFinanceDay, PARKING_TILE_INDEX } from './state';
 import type { GameState, PriceKey, StaffId, VehicleType } from './types';
 
 export interface FloatingBubble {
@@ -77,7 +80,12 @@ export function countActiveGuests(state: GameState): number {
     .filter((t) => t.building?.type === 'free_meadow')
     .reduce((sum, t) => sum + (t.building?.campers || 0), 0);
 
-  return parcelGuests + freeGuests;
+  const glampingGuests =
+    state.grid
+      .filter((t) => t.building?.type === 'glamping')
+      .reduce((sum, t) => sum + (t.building?.campers || 0), 0) * 2;
+
+  return parcelGuests + freeGuests + glampingGuests;
 }
 
 export function checkMissions(state: GameState): ToastNotice[] {
@@ -107,6 +115,14 @@ export function checkMissions(state: GameState): ToastNotice[] {
     });
   }
 
+  const trophyUnlocks = evaluateNewTrophies(state);
+  trophyUnlocks.forEach((tr) => {
+    toasts.push({
+      message: `Zdobyto puchar kempingu, ${owner}: „${tr.title}”!`,
+      type: 'success'
+    });
+  });
+
   return toasts;
 }
 
@@ -121,25 +137,35 @@ export function runSimulationPulse(
   let bookingsChanged = false;
 
   const weather = WEATHERS[state.weatherIndex] || WEATHERS[0];
+  const season = getSeasonStatusForDay(state.day);
+  const festivalDemandMult = season.active ? season.active.demandMult : 1.0;
+  const festivalGastroMult = season.active ? season.active.gastroMult : 1.0;
+  const festivalRentalMult = season.active ? season.active.rentalMult : 1.0;
+
   const biomeId = getCurrentLocation(state).biome.id;
   const isSunnyBeach =
     biomeId === 'baltic' && (weather.id === 'sun' || weather.id === 'heat');
   const marketingId = state.marketing ? state.marketing.id : null;
   const recLvl = getReceptionLevel(state);
   const parkingTile = getParkingTile(state);
-  const parkingIndex = parkingTile ? parkingTile.index : 38;
+  const parkingIndex = parkingTile ? parkingTile.index : PARKING_TILE_INDEX;
   const parkingLvl = parkingTile?.building && !parkingTile.building.broken ? parkingTile.building.level : 0;
 
   // 1. Booking inquiries
-  let bookingChance = 0.24 * (1 + (recLvl - 1) * 0.15) * (isSunnyBeach ? 1.25 : 1);
+  let bookingChance =
+    0.24 * (1 + (recLvl - 1) * 0.15) * (isSunnyBeach ? 1.25 : 1) * festivalDemandMult;
   if (state.staff.receptionist) bookingChance *= 1.25;
   if (marketingId === 'social') bookingChance *= 1.35;
   if (marketingId === 'camper_portal') bookingChance *= 1.55;
 
   state.grid.forEach((t) => {
-    if (t.building?.type === 'playground' && !t.building.broken) {
-      if (t.building.level === 2) bookingChance *= 1.08;
-      else if (t.building.level >= 3) bookingChance *= 1.16;
+    if (t.building && !t.building.broken) {
+      if (t.building.type === 'playground') {
+        if (t.building.level === 2) bookingChance *= 1.08;
+        else if (t.building.level >= 3) bookingChance *= 1.16;
+      } else if (t.building.type === 'rental' && t.building.level >= 3) {
+        bookingChance *= 1.1;
+      }
     }
   });
 
@@ -189,6 +215,7 @@ export function runSimulationPulse(
       lvlAttract *
       recFreeBonus *
       parkingFreeBonus *
+      festivalDemandMult *
       (biomeId === 'lake' ? 1.25 : 1) *
       (marketingId === 'social' ? 1.35 : 1);
 
@@ -225,6 +252,51 @@ export function runSimulationPulse(
     }
   });
 
+  // 2A-bis. All-weather Glamping & Cabins rotation (never flees in rain or storm!)
+  const glampingDemand = getPriceDemandFactor(
+    state,
+    state.prices.glamping,
+    FAIR_PRICES.glamping
+  );
+  const badWeatherShelterBoost =
+    weather.id === 'rain' || weather.id === 'storm' ? 1.4 : 1.0;
+
+  state.grid.forEach((tile) => {
+    if (tile.building?.type !== 'glamping' || tile.building.broken) return;
+    const lvl = tile.building.level;
+    const maxCap = getGlampingCapacity(lvl);
+    const lvlRateMult = 1 + (lvl - 1) * 0.25;
+    const alpsBonus = biomeId === 'alps' ? 1.2 : 1.0;
+    const curOccupied = tile.building.campers || 0;
+    const checkInChance =
+      0.24 *
+      glampingDemand *
+      badWeatherShelterBoost *
+      festivalDemandMult *
+      (1 + (lvl - 1) * 0.12);
+
+    if (curOccupied < maxCap && rng() < checkInChance) {
+      tile.building.campers = curOccupied + 1;
+      const stayFee = Math.round(
+        state.prices.glamping * lvlRateMult * alpsBonus * prestigeMult
+      );
+      state.money += stayFee;
+      state.todayFinance.glamping += stayFee;
+      state.stats.totalRevenue += stayFee;
+      floating.push({
+        tileIndex: tile.index,
+        text: `+${formatMoney(stayFee)}`,
+        tone: 'emerald'
+      });
+      traffic.push({
+        direction: 'in',
+        vehicle: 'car',
+        targetTileIndex: parkingIndex
+      });
+      mapChanged = true;
+    }
+  });
+
   // 2B. Parking meter pulse revenue
   if (parkingTile?.building && !parkingTile.building.broken) {
     const { parked } = countParkedCars(state);
@@ -247,7 +319,13 @@ export function runSimulationPulse(
   const totalGuests = countActiveGuests(state);
   if (totalGuests > 0) {
     const gastroEff = state.staff.gastro ? 1.0 : 0.65;
-    const gastroFestMult = marketingId === 'gastro_fest' ? 1.45 : 1.0;
+    const gastroFestMult = (marketingId === 'gastro_fest' ? 1.45 : 1.0) * festivalGastroMult;
+
+    const rentalCount = Math.max(
+      1,
+      state.grid.filter((t) => t.building?.type === 'rental' && !t.building.broken).length
+    );
+    const rentalDemand = getPriceDemandFactor(state, state.prices.rental, FAIR_PRICES.rental);
 
     const barCount = Math.max(
       1,
@@ -313,6 +391,32 @@ export function runSimulationPulse(
           state.todayFinance.restaurant += earn;
           state.stats.totalRevenue += earn;
           floating.push({ tileIndex: tile.index, text: `+${formatMoney(earn)}`, tone: 'orange' });
+        }
+      } else if (
+        type === 'rental' &&
+        rng() < 0.36 * Math.min(1.25, rentalDemand)
+      ) {
+        const split = 1 / Math.sqrt(rentalCount);
+        const rentalLvlMult = tile.building.level >= 3 ? 1.7 : tile.building.level === 2 ? 1.35 : 1.0;
+        const weatherRentalMult =
+          weather.id === 'storm' ? 0.45 : weather.id === 'rain' ? 0.75 : 1.15;
+        const regionalRentalMult = biomeId === 'lake' ? 1.2 : 1.0;
+        const earn = Math.round(
+          state.prices.rental *
+            Math.min(totalGuests, 14) *
+            0.26 *
+            weatherRentalMult *
+            rentalLvlMult *
+            festivalRentalMult *
+            regionalRentalMult *
+            split *
+            prestigeMult
+        );
+        if (earn > 0) {
+          state.money += earn;
+          state.todayFinance.rental += earn;
+          state.stats.totalRevenue += earn;
+          floating.push({ tileIndex: tile.index, text: `+${formatMoney(earn)}`, tone: 'lime' });
         }
       } else if (
         type === 'shop' &&
@@ -399,15 +503,38 @@ export function runEndOfDay(
   const loc = getCurrentLocation(state);
   const prestigeMult = getPrestigeRevenueMult(state);
   const parkingTile = getParkingTile(state);
-  const parkingIndex = parkingTile ? parkingTile.index : 38;
+  const parkingIndex = parkingTile ? parkingTile.index : PARKING_TILE_INDEX;
 
-  // 1. Nightly booking remainders + daily parking fee settlement
+  // 1. Nightly booking remainders + glamping renewals + daily parking fee settlement
   state.bookings.forEach((bk) => {
     if (state.day >= bk.startDay && state.day < bk.startDay + bk.nights) {
       const fin = calculateBookingFinancials(state, bk.pricePerNight, bk.nights, bk.depositRate);
       state.money += fin.nightlyRemainder;
       state.todayFinance.parcel += fin.nightlyRemainder;
       state.stats.totalRevenue += fin.nightlyRemainder;
+    }
+  });
+
+  // Glamping morning turnover & renewal fee for staying cabin crews
+  state.grid.forEach((t) => {
+    if (t.building?.type === 'glamping' && !t.building.broken && (t.building.campers || 0) > 0) {
+      const count = t.building.campers || 0;
+      let leaving = 0;
+      for (let i = 0; i < count; i++) {
+        if (rng() < 0.35) leaving++;
+      }
+      const staying = Math.max(0, count - leaving);
+      t.building.campers = staying;
+      if (staying > 0) {
+        const lvlMult = 1 + (t.building.level - 1) * 0.25;
+        const alpsMult = loc.biome.id === 'alps' ? 1.2 : 1.0;
+        const renewFee = Math.round(
+          staying * state.prices.glamping * 0.65 * lvlMult * alpsMult * prestigeMult
+        );
+        state.money += renewFee;
+        state.todayFinance.glamping += renewFee;
+        state.stats.totalRevenue += renewFee;
+      }
     }
   });
 
@@ -458,11 +585,14 @@ export function runEndOfDay(
   const utilitiesTotal = Math.round((buildingCount * 8 + activeGuests * 6) * loc.upkeepMult);
   const grossToday =
     state.todayFinance.parcel +
+    state.todayFinance.glamping +
     state.todayFinance.free +
     state.todayFinance.parking +
+    state.todayFinance.rental +
     state.todayFinance.bar +
     state.todayFinance.restaurant +
     state.todayFinance.shop;
+  state.stats.maxSingleDayRevenue = Math.max(state.stats.maxSingleDayRevenue || 0, grossToday);
   const taxTotal = Math.round(grossToday * loc.taxRate);
   const loanInterest =
     state.emergencyDebt > 0 ? Math.round(state.emergencyDebt * EMERGENCY_DAILY_INTEREST_RATE) : 0;
@@ -550,6 +680,15 @@ export function runEndOfDay(
     type: net >= 0 ? 'success' : 'warn'
   });
 
+  const newDaySeason = getSeasonStatusForDay(state.day);
+  const prevDaySeason = getSeasonStatusForDay(finishedDay);
+  if (newDaySeason.active && prevDaySeason.active?.id !== newDaySeason.active.id) {
+    toasts.push({
+      message: `${owner}, zaczyna się ${newDaySeason.active.name}! ${newDaySeason.active.desc}`,
+      type: 'info'
+    });
+  }
+
   const missionToasts = checkMissions(state);
   toasts.push(...missionToasts);
 
@@ -610,6 +749,10 @@ function updateRatingAndReviews(state: GameState): void {
       delta += 0.05;
     } else if (b.type === 'parking' && b.level >= 3) {
       delta += 0.04;
+    } else if (b.type === 'glamping' && b.level >= 2) {
+      delta += b.level >= 3 ? 0.08 : 0.04;
+    } else if (b.type === 'rental' && b.level >= 2) {
+      delta += b.level >= 3 ? 0.08 : 0.04;
     }
   });
 

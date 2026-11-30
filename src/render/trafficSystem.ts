@@ -1,5 +1,6 @@
 import { GRID_COLS } from '../config/constants';
 import { computeRoadRouteFromGate } from '../config/roadNetworks';
+import { ENTRANCE_ROW, PARKING_COL } from '../engine/state';
 import type { TrafficEvent } from '../engine/simulation';
 import type { BiomePalette } from '../engine/types';
 
@@ -35,6 +36,11 @@ const CAR_COLORS = [
   '#14b8a6'
 ];
 
+const GATE_X = PARKING_COL * 100 + 50; // 350 on 7x9
+const ROAD_LOWER_LANE_Y = 864;
+const ROAD_UPPER_LANE_Y = 834;
+const GATE_STOP_Y = 812;
+
 let nextVehicleId = 1;
 const vehicles: ActiveVehicle[] = [];
 let barrierOpen = false;
@@ -54,28 +60,28 @@ export function buildArrivalWaypoints(
 
   const roadEntry: Point[] = fromLeft
     ? [
-        { x: -38, y: 764 },
-        { x: 250, y: 764 }
+        { x: -38, y: ROAD_LOWER_LANE_Y },
+        { x: GATE_X, y: ROAD_LOWER_LANE_Y }
       ]
     : [
-        { x: 638, y: 734 },
-        { x: 250, y: 734 }
+        { x: 738, y: ROAD_UPPER_LANE_Y },
+        { x: GATE_X, y: ROAD_UPPER_LANE_Y }
       ];
 
-  // Parking tile (r=6, c=2 => index 38)
-  if (r === 6 && c === 2) {
-    const bayX = fromLeft ? 224 : 276;
-    const bayY = fromLeft ? 644 : 658;
+  // Parking tile (r=7, c=3 => index 52)
+  if (r === ENTRANCE_ROW && c === PARKING_COL) {
+    const bayX = fromLeft ? GATE_X - 26 : GATE_X + 26;
+    const bayY = fromLeft ? 744 : 758;
     return [
       ...roadEntry,
-      { x: 250, y: 712 },
-      { x: 250, y: 650 },
+      { x: GATE_X, y: GATE_STOP_Y },
+      { x: GATE_X, y: 750 },
       { x: bayX, y: bayY }
     ];
   }
 
   const internalRoute = computeRoadRouteFromGate(biomeId, targetTileIndex);
-  return [...roadEntry, { x: 250, y: 712 }, ...internalRoute];
+  return [...roadEntry, { x: GATE_X, y: GATE_STOP_Y }, ...internalRoute];
 }
 
 export function buildDepartureWaypoints(
@@ -88,31 +94,30 @@ export function buildDepartureWaypoints(
 
   const roadExit: Point[] = exitRight
     ? [
-        { x: 250, y: 764 },
-        { x: 642, y: 764 }
+        { x: GATE_X, y: ROAD_LOWER_LANE_Y },
+        { x: 742, y: ROAD_LOWER_LANE_Y }
       ]
     : [
-        { x: 250, y: 734 },
-        { x: -42, y: 734 }
+        { x: GATE_X, y: ROAD_UPPER_LANE_Y },
+        { x: -42, y: ROAD_UPPER_LANE_Y }
       ];
 
-  if (r === 6 && c === 2) {
+  if (r === ENTRANCE_ROW && c === PARKING_COL) {
     return [
-      { x: exitRight ? 274 : 226, y: 652 },
-      { x: 250, y: 652 },
-      { x: 250, y: 710 },
+      { x: exitRight ? GATE_X + 24 : GATE_X - 24, y: 752 },
+      { x: GATE_X, y: 752 },
+      { x: GATE_X, y: 810 },
       ...roadExit
     ];
   }
 
   const internalReversed = [...computeRoadRouteFromGate(biomeId, targetTileIndex)].reverse();
-  return [...internalReversed, { x: 250, y: 710 }, ...roadExit];
+  return [...internalReversed, { x: GATE_X, y: 810 }, ...roadExit];
 }
 
 export function enqueueTrafficEvents(events: TrafficEvent[], motionAllowed: boolean): void {
   if (!motionAllowed || events.length === 0) return;
 
-  // Cap active simultaneous vehicles to keep map crisp
   const maxQueue = 6;
   events.forEach((ev, idx) => {
     if (vehicles.length >= maxQueue) return;
@@ -126,8 +131,6 @@ export function enqueueTrafficEvents(events: TrafficEvent[], motionAllowed: bool
     const dx = pts[1].x - pts[0].x;
     const dy = pts[1].y - pts[0].y;
     const initialAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
-
-    // Stagger vehicles that start near the same time
     const activeDelay = vehicles.length * 0.95 + idx * 0.85;
 
     vehicles.push({
@@ -137,7 +140,7 @@ export function enqueueTrafficEvents(events: TrafficEvent[], motionAllowed: bool
       waypoints: pts,
       segIndex: 0,
       segProgress: 0,
-      speedPxPerSec: ev.vehicle === 'car' ? 108 : 92,
+      speedPxPerSec: ev.vehicle === 'car' ? 112 : 95,
       delaySec: activeDelay,
       gatePauseDone: ev.direction === 'out',
       pauseRemainingSec: 0,
@@ -185,11 +188,9 @@ function renderTopDownVehicleSVG(v: ActiveVehicle): string {
   if (v.kind === 'caravan_rig') {
     return `
       <g transform="translate(${v.x.toFixed(1)}, ${v.y.toFixed(1)}) rotate(${v.angleDeg.toFixed(1)})" opacity="${v.opacity.toFixed(2)}" filter="url(#softShadow)">
-        <!-- Towed Caravan -->
         <line x1="-8" y1="0" x2="-14" y2="0" stroke="#334155" stroke-width="2"/>
         <rect x="-34" y="-7.8" width="20" height="15.6" rx="4.5" fill="#fefce8" stroke="#475569" stroke-width="1.2"/>
         <rect x="-28" y="-4.5" width="8" height="9" rx="1.5" fill="#bae6fd"/>
-        <!-- Tow Car -->
         <rect x="-8" y="-7" width="21" height="14" rx="4" fill="${v.color}" stroke="#1e293b" stroke-width="1.2"/>
         <rect x="2" y="-5.2" width="6.5" height="10.4" rx="1.8" fill="#bae6fd"/>
         <circle cx="12.5" cy="-4.5" r="1.4" fill="#fef08a"/>
@@ -237,10 +238,9 @@ export function updateAndRenderTraffic(dtSec: number, gameSpeed: number, motionA
       continue;
     }
 
-    // Check if near the barrier gate (x ~ 250, y ~ 698)
-    if (Math.abs(v.x - 250) < 34 && v.y >= 662 && v.y <= 734) {
+    if (Math.abs(v.x - GATE_X) < 34 && v.y >= 762 && v.y <= 834) {
       anyNearGate = true;
-      if (!v.gatePauseDone && v.y <= 716 && v.y >= 704) {
+      if (!v.gatePauseDone && v.y <= 816 && v.y >= 804) {
         v.gatePauseDone = true;
         v.pauseRemainingSec = 0.28;
       }
@@ -280,7 +280,6 @@ export function updateAndRenderTraffic(dtSec: number, gameSpeed: number, motionA
     v.x = curA.x + (curB.x - curA.x) * clampedT;
     v.y = curA.y + (curB.y - curA.y) * clampedT;
 
-    // Fade in/out slightly on final parking approach
     if (v.segIndex === v.waypoints.length - 2 && clampedT > 0.72) {
       v.opacity = Math.max(0.15, 1 - (clampedT - 0.72) / 0.28);
     }

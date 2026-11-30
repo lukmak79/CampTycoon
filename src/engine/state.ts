@@ -16,12 +16,20 @@ import type {
   Tile
 } from './types';
 
+export const ENTRANCE_ROW = GRID_ROWS - 2; // Row 7
+export const RECEPTION_COL = 2;
+export const PARKING_COL = 3; // Tile index 52 on 7x9
+export const SANITARY_STARTER_COL = 4;
+export const PARKING_TILE_INDEX = ENTRANCE_ROW * GRID_COLS + PARKING_COL;
+
 export function createEmptyFinanceDay(day?: number): FinanceDay {
   return {
     ...(day !== undefined ? { day } : {}),
     parcel: 0,
+    glamping: 0,
     free: 0,
     parking: 0,
+    rental: 0,
     bar: 0,
     restaurant: 0,
     shop: 0,
@@ -35,6 +43,7 @@ export function createEmptyFinanceDay(day?: number): FinanceDay {
 
 export interface InitialStateOptions {
   ownerName?: string;
+  unlockedTrophies?: string[];
   worldLevel?: number;
   careerHistory?: CareerRecord[];
   soundEnabled?: boolean;
@@ -68,11 +77,11 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
       } else if (r === GRID_ROWS - 1) {
         terrain = 'road';
         zone = 'road';
-      } else if (r === 6 && c === 1) {
+      } else if (r === ENTRANCE_ROW && c === RECEPTION_COL) {
         building = { type: 'reception', level: 1, broken: false };
-      } else if (r === 6 && c === 2) {
+      } else if (r === ENTRANCE_ROW && c === PARKING_COL) {
         building = { type: 'parking', level: 1, broken: false };
-      } else if (r === 6 && c === 3) {
+      } else if (r === ENTRANCE_ROW && c === SANITARY_STARTER_COL) {
         building = { type: 'sanitary', level: 1, broken: false, cleanliness: 96 };
       } else if (starterParcel) {
         building = {
@@ -110,6 +119,7 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
     ownerName: sanitizeOwnerName(opts.ownerName ?? ''),
     worldLevel,
     careerHistory: opts.careerHistory ? [...opts.careerHistory] : [],
+    unlockedTrophies: opts.unlockedTrophies ? [...opts.unlockedTrophies] : [],
     money: loc.startMoney,
     emergencyDebt: 0,
     day: 1,
@@ -170,26 +180,92 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
       totalRevenue: 0,
       treesCleared: 0,
       upgradesDone: 0,
-      marketingLaunched: 0
+      marketingLaunched: 0,
+      gienioVisits: 0,
+      walkerTipsCollected: 0,
+      maxSingleDayRevenue: 0
     }
   };
 }
 
-export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown>): GameState {
-  const base = createInitialState({
-    worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1
+function upgradeLegacy48GridTo63(
+  oldGrid: Tile[],
+  baseGrid: Tile[],
+  bookings: GameState['bookings'],
+  pendingBookings: GameState['pendingBookings']
+): Tile[] {
+  const nextGrid: Tile[] = baseGrid.map((t) => ({
+    ...t,
+    building: null
+  }));
+  const indexRemap = new Map<number, number>();
+
+  for (let oldIdx = 0; oldIdx < 48; oldIdx++) {
+    const oldTile = oldGrid[oldIdx];
+    if (!oldTile) continue;
+    const oldR = Math.floor(oldIdx / 6);
+    const oldC = oldIdx % 6;
+    if (oldR === 0 || oldR >= 7) continue;
+
+    let newR = oldR;
+    let newC = oldC >= 4 ? oldC + 1 : oldC;
+    if (oldR === 6) {
+      newR = ENTRANCE_ROW;
+      if (oldC >= 1 && oldC <= 3) {
+        newC = oldC + 1; // Shift Reception/Parking/Sanitary to stay centered at cols 2,3,4
+      }
+    }
+
+    const newIdx = newR * GRID_COLS + newC;
+    indexRemap.set(oldIdx, newIdx);
+
+    if (oldTile.building) {
+      nextGrid[newIdx].building = { ...oldTile.building };
+      if (nextGrid[newIdx].terrain !== 'water') {
+        nextGrid[newIdx].terrain = 'grass';
+      }
+    } else if (oldTile.terrain === 'grass' && nextGrid[newIdx].terrain === 'tree') {
+      nextGrid[newIdx].terrain = 'grass';
+    }
+  }
+
+  bookings.forEach((b) => {
+    const mapped = indexRemap.get(b.tileIndex);
+    if (mapped !== undefined) b.tileIndex = mapped;
+  });
+  pendingBookings.forEach((b) => {
+    const mapped = indexRemap.get(b.tileIndex);
+    if (mapped !== undefined) b.tileIndex = mapped;
   });
 
-  const grid =
-    Array.isArray(raw.grid) && raw.grid.length === GRID_COLS * GRID_ROWS
-      ? (raw.grid as Tile[])
-      : base.grid;
+  return nextGrid;
+}
 
-  const bookings = Array.isArray(raw.bookings) ? [...raw.bookings] : base.bookings;
-  const pendingBookings = Array.isArray(raw.pendingBookings) ? [...raw.pendingBookings] : [];
-
-  const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
+export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown>): GameState {
   const worldLvl = typeof raw.worldLevel === 'number' ? raw.worldLevel : 1;
+  const base = createInitialState({ worldLevel: worldLvl });
+
+  const bookings = Array.isArray(raw.bookings)
+    ? raw.bookings.map((b) => ({ ...b }))
+    : base.bookings;
+  const pendingBookings = Array.isArray(raw.pendingBookings)
+    ? raw.pendingBookings.map((b) => ({ ...b }))
+    : [];
+
+  let grid: Tile[];
+  if (Array.isArray(raw.grid) && raw.grid.length === GRID_COLS * GRID_ROWS) {
+    grid = (raw.grid as Tile[]).map((t, i) => ({
+      ...t,
+      index: i,
+      r: Math.floor(i / GRID_COLS),
+      c: i % GRID_COLS,
+      building: t.building ? { ...t.building } : null
+    }));
+  } else if (Array.isArray(raw.grid) && raw.grid.length === 48) {
+    grid = upgradeLegacy48GridTo63(raw.grid as Tile[], base.grid, bookings, pendingBookings);
+  } else {
+    grid = base.grid;
+  }
 
   const relocateBuildingToZone = (fromIdx: number, requiredZone: 'parcel' | 'free'): void => {
     const moving = grid[fromIdx]?.building;
@@ -226,55 +302,66 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
     }
   };
 
-  // Ensure entrance tile (r=6, c=2 => index 38) has the Parking behind the barrier
-  const parkingIdx = 6 * GRID_COLS + 2;
+  // Ensure entrance Parking sits at (7,3) => index 52
   const hasParking = grid.some((t) => t.building?.type === 'parking');
-  if (!hasParking && grid[parkingIdx]) {
-    const prevBuilding = grid[parkingIdx].building;
+  if (!hasParking && grid[PARKING_TILE_INDEX]) {
+    const prevBuilding = grid[PARKING_TILE_INDEX].building;
     if (prevBuilding && prevBuilding.type !== 'reception') {
       relocateBuildingToZone(
-        parkingIdx,
+        PARKING_TILE_INDEX,
         prevBuilding.type === 'free_meadow' ? 'free' : 'parcel'
       );
     }
-    grid[parkingIdx].terrain = 'grass';
-    grid[parkingIdx].building = { type: 'parking', level: 1, broken: false };
+    grid[PARKING_TILE_INDEX].terrain = 'grass';
+    grid[PARKING_TILE_INDEX].building = { type: 'parking', level: 1, broken: false };
   }
 
-  // Upgrade pre-v9 saves on Lv 2..5 to the bespoke coastline & zone layout without losing buildings
-  if (prevVersion < 9 && worldLvl >= 2 && grid !== base.grid) {
-    // 1. Apply new coastline water tiles, relocating any building that stood there
-    for (let idx = 0; idx < grid.length; idx++) {
-      const tpl = base.grid[idx];
-      if (!tpl) continue;
-      if (tpl.terrain === 'water') {
-        if (grid[idx].building) {
-          const bType = grid[idx].building!.type;
-          relocateBuildingToZone(idx, bType === 'free_meadow' ? 'free' : 'parcel');
-        }
-        grid[idx].terrain = 'water';
-        grid[idx].zone = 'water';
-        grid[idx].building = null;
-      } else if (tpl.terrain === 'road') {
-        grid[idx].terrain = 'road';
-        grid[idx].zone = 'road';
-      } else {
-        grid[idx].zone = tpl.zone;
-      }
+  // Ensure Reception exists
+  const hasReception = grid.some((t) => t.building?.type === 'reception');
+  const recIdx = ENTRANCE_ROW * GRID_COLS + RECEPTION_COL;
+  if (!hasReception && grid[recIdx]) {
+    if (grid[recIdx].building) {
+      relocateBuildingToZone(
+        recIdx,
+        grid[recIdx].building!.type === 'free_meadow' ? 'free' : 'parcel'
+      );
     }
+    grid[recIdx].terrain = 'grass';
+    grid[recIdx].building = { type: 'reception', level: 1, broken: false };
+  }
 
-    // 2. Relocate any parcel/free_meadow building whose tile switched zone in the new layout
-    for (let idx = 0; idx < grid.length; idx++) {
-      const b = grid[idx].building;
-      if (!b) continue;
-      if ((b.type === 'parcel_std' || b.type === 'parcel_prem') && grid[idx].zone !== 'parcel') {
-        relocateBuildingToZone(idx, 'parcel');
-      } else if (b.type === 'free_meadow' && grid[idx].zone !== 'free') {
-        relocateBuildingToZone(idx, 'free');
+  // Enforce coastline water tiles & zone consistency
+  for (let idx = 0; idx < grid.length; idx++) {
+    const tpl = base.grid[idx];
+    if (!tpl) continue;
+    if (tpl.terrain === 'water') {
+      if (grid[idx].building) {
+        const bType = grid[idx].building!.type;
+        relocateBuildingToZone(idx, bType === 'free_meadow' ? 'free' : 'parcel');
       }
+      grid[idx].terrain = 'water';
+      grid[idx].zone = 'water';
+      grid[idx].building = null;
+    } else if (tpl.terrain === 'road') {
+      grid[idx].terrain = 'road';
+      grid[idx].zone = 'road';
+      grid[idx].building = null;
+    } else {
+      grid[idx].zone = tpl.zone;
     }
   }
 
+  for (let idx = 0; idx < grid.length; idx++) {
+    const b = grid[idx].building;
+    if (!b) continue;
+    if ((b.type === 'parcel_std' || b.type === 'parcel_prem') && grid[idx].zone !== 'parcel') {
+      relocateBuildingToZone(idx, 'parcel');
+    } else if (b.type === 'free_meadow' && grid[idx].zone !== 'free') {
+      relocateBuildingToZone(idx, 'free');
+    }
+  }
+
+  const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
   const savedDay = typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1;
   const rawMoney =
     typeof raw.money === 'number' && Number.isFinite(raw.money) ? raw.money : base.money;
@@ -285,8 +372,11 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
     ...raw,
     version: SAVE_VERSION,
     ownerName: sanitizeOwnerName(raw.ownerName),
-    worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1,
+    worldLevel: worldLvl,
     careerHistory: Array.isArray(raw.careerHistory) ? raw.careerHistory : [],
+    unlockedTrophies: Array.isArray(raw.unlockedTrophies)
+      ? raw.unlockedTrophies.filter((x): x is string => typeof x === 'string')
+      : [],
     money: rawMoney + rebalanceTopUp,
     emergencyDebt:
       typeof raw.emergencyDebt === 'number' && Number.isFinite(raw.emergencyDebt)
@@ -334,13 +424,17 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
   };
 }
 
+function isValidGridLength(len: number): boolean {
+  return len === GRID_COLS * GRID_ROWS || len === 48;
+}
+
 export function findLegacySave(storage: Storage = localStorage): { key: string; state: GameState } | null {
   for (const key of LEGACY_SAVE_KEYS) {
     try {
       const raw = storage.getItem(key);
       if (!raw) continue;
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.grid) && parsed.grid.length === GRID_COLS * GRID_ROWS) {
+      if (parsed && Array.isArray(parsed.grid) && isValidGridLength(parsed.grid.length)) {
         return { key, state: migrateSaveData(parsed) };
       }
     } catch {
@@ -366,7 +460,7 @@ export function loadGameFromStorage(
     const raw = storage.getItem(SAVE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.grid) && parsed.grid.length === GRID_COLS * GRID_ROWS) {
+      if (parsed && Array.isArray(parsed.grid) && isValidGridLength(parsed.grid.length)) {
         return { state: migrateSaveData(parsed), migratedFromLegacy: false };
       }
     }
@@ -385,13 +479,10 @@ export function loadGameFromStorage(
   return { state: fresh, migratedFromLegacy: false };
 }
 
-/**
- * Clears current save AND legacy saves so an explicit player reset
- * is never overwritten by an old v2-v5 save upon reload.
- */
 export function resetGameInStorage(
   preservePrefs?: Pick<GameState, 'soundEnabled' | 'motionEnabled' | 'theme'> & {
     ownerName?: string;
+    unlockedTrophies?: string[];
   },
   storage: Storage = localStorage
 ): GameState {
@@ -406,6 +497,7 @@ export function resetGameInStorage(
 
   const fresh = createInitialState({
     ownerName: preservePrefs?.ownerName,
+    unlockedTrophies: preservePrefs?.unlockedTrophies,
     soundEnabled: preservePrefs?.soundEnabled,
     motionEnabled: preservePrefs?.motionEnabled,
     theme: preservePrefs?.theme
@@ -420,7 +512,7 @@ export function exportSaveJson(state: GameState): string {
 
 export function importSaveJson(jsonText: string): GameState {
   const parsed = JSON.parse(jsonText);
-  if (!parsed || !Array.isArray(parsed.grid) || parsed.grid.length !== GRID_COLS * GRID_ROWS) {
+  if (!parsed || !Array.isArray(parsed.grid) || !isValidGridLength(parsed.grid.length)) {
     throw new Error('Plik nie zawiera prawidłowej siatki mapy Camping Tycoon.');
   }
   return migrateSaveData(parsed);

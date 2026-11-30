@@ -14,89 +14,108 @@ export interface RoadSegment {
 }
 
 /**
- * Single source of truth for internal campground roads per biome.
- * Both SVG road rendering and vehicle pathfinding read these exact segments,
- * guaranteeing vehicles never drive across grass or water.
- * All segments are strictly horizontal or vertical along tile seams (multiples of 50/100)
- * and connect to the barrier gate spine at (250, 705) -> (250, 600).
+ * Single source of truth for internal campground roads per biome on the 7x9 (700x900) map.
+ * Both SVG road rendering, vehicle pathfinding, and strolling guest walkers read these segments.
+ * Gate spine enters through Parking (7,3) at x = 350, y = 805 -> 700.
  */
 export const BIOME_ROAD_SEGMENTS: Record<BiomePalette['id'], RoadSegment[]> = {
   river: [
-    // Gate spine through Parking (6,2)
-    { x1: 250, y1: 705, x2: 250, y2: 600 },
-    // Southern collector behind Reception, Parking & Sanitary
-    { x1: 50, y1: 600, x2: 450, y2: 600 },
-    // West parcel lane (serves cols 0 & 1)
-    { x1: 100, y1: 600, x2: 100, y2: 150 },
-    // Central parcel spine (serves cols 2 & 3)
-    { x1: 300, y1: 600, x2: 300, y2: 150 },
-    // Upper cross-connector
-    { x1: 100, y1: 300, x2: 300, y2: 300 },
-    // Free Zone meadow access spur
-    { x1: 300, y1: 450, x2: 460, y2: 450 }
+    { x1: 350, y1: 805, x2: 350, y2: 700 },
+    { x1: 50, y1: 700, x2: 550, y2: 700 },
+    { x1: 100, y1: 700, x2: 100, y2: 150 },
+    { x1: 300, y1: 700, x2: 300, y2: 150 },
+    { x1: 400, y1: 700, x2: 400, y2: 150 },
+    { x1: 100, y1: 300, x2: 400, y2: 300 },
+    { x1: 400, y1: 500, x2: 560, y2: 500 }
   ],
 
   lake: [
-    // Gate spine
-    { x1: 250, y1: 705, x2: 250, y2: 600 },
-    // Southern peninsula collector
-    { x1: 50, y1: 600, x2: 450, y2: 600 },
-    // West grove lane (serves cols 0 & 1 up to lakeshore)
-    { x1: 100, y1: 600, x2: 100, y2: 150 },
-    // Central peninsula lane (serves cols 2 & 3 in rows 3..5)
-    { x1: 300, y1: 600, x2: 300, y2: 300 },
-    // Marina promenade connecting west lane, central lane & T-Marina pier
-    { x1: 100, y1: 300, x2: 400, y2: 300 },
-    { x1: 400, y1: 600, x2: 400, y2: 150 },
-    { x1: 300, y1: 150, x2: 400, y2: 150 }
+    { x1: 350, y1: 805, x2: 350, y2: 700 },
+    { x1: 50, y1: 700, x2: 550, y2: 700 },
+    { x1: 100, y1: 700, x2: 100, y2: 150 },
+    { x1: 300, y1: 700, x2: 300, y2: 150 },
+    { x1: 400, y1: 700, x2: 400, y2: 400 },
+    { x1: 100, y1: 400, x2: 500, y2: 400 },
+    { x1: 500, y1: 400, x2: 500, y2: 200 },
+    { x1: 300, y1: 200, x2: 500, y2: 200 }
   ],
 
   baltic: [
-    // Gate spine
-    { x1: 250, y1: 705, x2: 250, y2: 600 },
-    // Southern pine collector
-    { x1: 50, y1: 600, x2: 550, y2: 600 },
-    // Three vertical lanes serving all 6 columns of lower parcel forest (rows 3..6)
-    { x1: 100, y1: 600, x2: 100, y2: 300 },
-    { x1: 300, y1: 600, x2: 300, y2: 200 },
-    { x1: 500, y1: 600, x2: 500, y2: 300 },
-    // Horizontal coastal promenade separating beachfront dunes (rows 1..2) from parcels
-    { x1: 50, y1: 300, x2: 550, y2: 300 },
-    // Upper dune walk behind beach
-    { x1: 150, y1: 200, x2: 450, y2: 200 }
+    { x1: 350, y1: 805, x2: 350, y2: 700 },
+    { x1: 50, y1: 700, x2: 650, y2: 700 },
+    { x1: 100, y1: 700, x2: 100, y2: 300 },
+    { x1: 300, y1: 700, x2: 300, y2: 200 },
+    { x1: 500, y1: 700, x2: 500, y2: 300 },
+    { x1: 600, y1: 700, x2: 600, y2: 300 },
+    { x1: 50, y1: 300, x2: 650, y2: 300 },
+    { x1: 150, y1: 200, x2: 550, y2: 200 }
   ],
 
   mountains: [
-    // Gate spine
-    { x1: 250, y1: 705, x2: 250, y2: 600 },
-    // Southern valley collector
-    { x1: 50, y1: 600, x2: 450, y2: 600 },
-    // West bank parcel lanes (stream occupies col 3 in rows 1..3)
-    { x1: 100, y1: 600, x2: 100, y2: 150 },
-    { x1: 200, y1: 600, x2: 200, y2: 150 },
+    { x1: 350, y1: 805, x2: 350, y2: 700 },
+    { x1: 50, y1: 700, x2: 550, y2: 700 },
+    { x1: 100, y1: 700, x2: 100, y2: 150 },
+    { x1: 200, y1: 700, x2: 200, y2: 150 },
+    { x1: 400, y1: 700, x2: 400, y2: 500 },
+    { x1: 200, y1: 600, x2: 400, y2: 600 },
     // Rustic Log Bridge crossing over the mountain stream at y=250
-    { x1: 100, y1: 250, x2: 400, y2: 250 },
-    // Lower valley seam trail south of stream (along y=500 seam)
-    { x1: 200, y1: 500, x2: 400, y2: 500 },
-    // East wilderness bank seam trail (along x=400 seam)
-    { x1: 400, y1: 600, x2: 400, y2: 200 }
+    { x1: 100, y1: 250, x2: 500, y2: 250 },
+    { x1: 500, y1: 700, x2: 500, y2: 250 }
   ],
 
   alps: [
-    // Gate spine
-    { x1: 250, y1: 705, x2: 250, y2: 600 },
-    // Southern terrace collector
-    { x1: 50, y1: 600, x2: 550, y2: 600 },
-    // Lower west lane (below west fjord arm at rows 1..2, col 0)
-    { x1: 100, y1: 600, x2: 100, y2: 350 },
-    // Central-west & central-east VIP peninsula boulevards (between twin fjord arms)
-    { x1: 200, y1: 600, x2: 200, y2: 150 },
-    { x1: 400, y1: 600, x2: 400, y2: 150 },
-    // Upper fjord terrace cross-boulevard
-    { x1: 200, y1: 200, x2: 400, y2: 200 },
-    // Mid-peninsula cross-connector & glamping seam lane
-    { x1: 100, y1: 400, x2: 500, y2: 400 },
-    { x1: 500, y1: 600, x2: 500, y2: 400 }
+    { x1: 350, y1: 805, x2: 350, y2: 700 },
+    { x1: 50, y1: 700, x2: 650, y2: 700 },
+    { x1: 100, y1: 700, x2: 100, y2: 450 },
+    { x1: 200, y1: 700, x2: 200, y2: 150 },
+    { x1: 400, y1: 700, x2: 400, y2: 150 },
+    { x1: 500, y1: 700, x2: 500, y2: 150 },
+    { x1: 200, y1: 200, x2: 500, y2: 200 },
+    { x1: 100, y1: 500, x2: 600, y2: 500 }
+  ]
+};
+
+/** Lamp post coordinates placed neatly beside major road junctions (lit up at dusk/night) */
+export const BIOME_LANTERN_POSTS: Record<BiomePalette['id'], RoadPoint[]> = {
+  river: [
+    { x: 332, y: 692 },
+    { x: 112, y: 590 },
+    { x: 112, y: 312 },
+    { x: 312, y: 312 },
+    { x: 412, y: 488 },
+    { x: 312, y: 168 }
+  ],
+  lake: [
+    { x: 332, y: 692 },
+    { x: 112, y: 590 },
+    { x: 112, y: 388 },
+    { x: 312, y: 388 },
+    { x: 488, y: 388 },
+    { x: 488, y: 212 }
+  ],
+  baltic: [
+    { x: 332, y: 692 },
+    { x: 112, y: 314 },
+    { x: 312, y: 314 },
+    { x: 512, y: 314 },
+    { x: 288, y: 212 },
+    { x: 512, y: 590 }
+  ],
+  mountains: [
+    { x: 332, y: 692 },
+    { x: 112, y: 590 },
+    { x: 288, y: 236 },
+    { x: 412, y: 236 },
+    { x: 412, y: 590 },
+    { x: 512, y: 450 }
+  ],
+  alps: [
+    { x: 332, y: 692 },
+    { x: 212, y: 488 },
+    { x: 412, y: 488 },
+    { x: 212, y: 212 },
+    { x: 488, y: 212 },
+    { x: 512, y: 688 }
   ]
 };
 
@@ -134,10 +153,6 @@ export function isSegmentOnBiomeRoad(
   );
 }
 
-/**
- * Computes an orthogonal path strictly along BIOME_ROAD_SEGMENTS from the gate (250, 705)
- * to the road point nearest to the target tile center, then turns directly into the tile pad.
- */
 export function computeRoadRouteFromGate(
   biomeId: BiomePalette['id'],
   targetTileIndex: number
@@ -145,12 +160,11 @@ export function computeRoadRouteFromGate(
   const r = Math.floor(targetTileIndex / GRID_COLS);
   const c = targetTileIndex % GRID_COLS;
   const targetCenter: RoadPoint = { x: c * 100 + 50, y: r * 100 + 50 };
-  const gateNode: RoadPoint = { x: 250, y: 705 };
+  const gateNode: RoadPoint = { x: 350, y: 805 };
 
   const segs = BIOME_ROAD_SEGMENTS[biomeId] || BIOME_ROAD_SEGMENTS.river;
 
-  // Find closest perpendicular projection of targetCenter onto any road segment
-  let bestProj: RoadPoint = { x: 250, y: 600 };
+  let bestProj: RoadPoint = { x: 350, y: 700 };
   let bestDist = Infinity;
   for (const s of segs) {
     const minX = Math.min(s.x1, s.x2);
@@ -166,7 +180,6 @@ export function computeRoadRouteFromGate(
     }
   }
 
-  // Collect all vertices: segment endpoints, segment-segment intersections, gateNode, and bestProj
   const nodeMap = new Map<string, RoadPoint>();
   const addNode = (p: RoadPoint): void => {
     nodeMap.set(pointKey(p), { x: Math.round(p.x), y: Math.round(p.y) });
@@ -195,7 +208,6 @@ export function computeRoadRouteFromGate(
     }
   }
 
-  // Build adjacency list by sorting nodes lying on each segment
   const adj = new Map<string, Array<{ to: string; cost: number }>>();
   for (const k of nodeMap.keys()) {
     adj.set(k, []);
@@ -219,7 +231,6 @@ export function computeRoadRouteFromGate(
     }
   }
 
-  // Dijkstra from gateNode to bestProj
   const startK = pointKey(gateNode);
   const goalK = pointKey(bestProj);
   const distMap = new Map<string, number>();
@@ -264,7 +275,6 @@ export function computeRoadRouteFromGate(
     rawPath.unshift(gateNode);
   }
 
-  // Simplify collinear consecutive road segments while keeping the final curb->pad turn distinct
   const simplified: RoadPoint[] = [];
   for (const pt of rawPath) {
     if (simplified.length >= 2) {
@@ -280,7 +290,6 @@ export function computeRoadRouteFromGate(
     simplified.push(pt);
   }
 
-  // Append final short driveway pull-in into the target tile pad
   const last = simplified[simplified.length - 1];
   if (Math.hypot(targetCenter.x - last.x, targetCenter.y - last.y) > 2) {
     simplified.push(targetCenter);

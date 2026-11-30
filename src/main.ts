@@ -49,6 +49,7 @@ import {
   findLegacySave,
   importSaveJson,
   loadGameFromStorage,
+  PARKING_TILE_INDEX,
   resetGameInStorage,
   saveGameToStorage
 } from './engine/state';
@@ -60,9 +61,9 @@ import type {
   StaffId,
   TabId
 } from './engine/types';
-import { showToast, updateHUD } from './render/hudRenderer';
+import { showToast, syncMapEveningState, updateHUD } from './render/hudRenderer';
 import { iconSvg } from './render/icons';
-import { renderMap, spawnFloatingText } from './render/mapRenderer';
+import { renderMap, spawnFloatingPointText, spawnFloatingText } from './render/mapRenderer';
 import {
   closeModalDialog,
   initModalLightDismissFallback,
@@ -90,6 +91,11 @@ import {
   enqueueTrafficEvents,
   updateAndRenderTraffic
 } from './render/trafficSystem';
+import {
+  claimActiveWalkerTip,
+  clearWalkers,
+  updateAndRenderWalkers
+} from './render/walkerSystem';
 
 let state: GameState;
 let currentTab: TabId = 'map';
@@ -269,7 +275,7 @@ function handleTileActivation(index: number): void {
         level: 1,
         broken: false,
         ...(def.isParcel ? { parcelCode: `P${state.nextParcelNum++}` } : {}),
-        ...(def.isFreeZone ? { campers: 0 } : {}),
+        ...(def.isFreeZone || def.isGlamping ? { campers: 0 } : {}),
         ...(buildModeType === 'sanitary' ? { cleanliness: 100 } : {})
       };
 
@@ -352,7 +358,7 @@ function unlockWelcomeScreen(silent = false): void {
   refreshAllUI();
   lastFrameTime = performance.now();
   enqueueTrafficEvents(
-    [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
+    [{ direction: 'in', vehicle: 'car', targetTileIndex: PARKING_TILE_INDEX }],
     isMotionAllowed()
   );
   if (!silent) {
@@ -795,6 +801,7 @@ function bindEvents(): void {
         });
         state = createInitialState({
           ownerName: state.ownerName,
+          unlockedTrophies: [...(state.unlockedTrophies || [])],
           worldLevel: next.level,
           careerHistory: history,
           soundEnabled: state.soundEnabled,
@@ -802,13 +809,16 @@ function bindEvents(): void {
           theme: state.theme
         });
         clearTraffic();
+        clearWalkers();
         generateBookingRequest(state);
         playSound('cash', state.soundEnabled);
         closeModalDialog();
+        runMissionCheckWithFeedback();
         switchTab('map', false);
         refreshAllUI();
         saveGameToStorage(state);
-        const p1Idx = state.grid.find((t) => t.building?.parcelCode === 'P1')?.index ?? 13;
+        const p1Idx =
+          state.grid.find((t) => t.building?.parcelCode === 'P1')?.index ?? PARKING_TILE_INDEX;
         enqueueTrafficEvents(
           [{ direction: 'in', vehicle: 'camper', targetTileIndex: p1Idx }],
           isMotionAllowed()
@@ -817,6 +827,28 @@ function bindEvents(): void {
           `Gratulacje, ${getOwnerAddress(state)}! Otwarto nową lokalizację: ${next.name} (prestiż +${(next.level - 1) * 12}%)`,
           'success'
         );
+        break;
+      }
+
+      case 'claim-walker-tip': {
+        const res = claimActiveWalkerTip(state);
+        if (!res) break;
+        playSound('cash', state.soundEnabled);
+        spawnFloatingPointText(
+          res.xPct,
+          res.yPct,
+          res.message.match(/\+[\d\s]+zł/)?.[0] || '+Bonus',
+          'amber'
+        );
+        runMissionCheckWithFeedback();
+        updateHUD(state, gameSpeed, buildModeType, currentTab);
+        updateAffordableButtonsInPlace(state);
+        updateOpenModalAffordabilityInPlace(state);
+        if (currentTab === 'office') {
+          renderActiveTabPanel(state, currentTab, getMapExtraState());
+        }
+        saveGameToStorage(state);
+        showToast(res.message, 'success');
         break;
       }
 
@@ -869,6 +901,8 @@ function bindEvents(): void {
           break;
         }
         state = legacy.state;
+        clearTraffic();
+        clearWalkers();
         saveGameToStorage(state);
         closeModalDialog();
         playSound('cash', state.soundEnabled);
@@ -900,6 +934,7 @@ function bindEvents(): void {
         gienioCooldownSec = 10;
         lastBananaSummonDay = 0;
         clearTraffic();
+        clearWalkers();
         generateBookingRequest(state);
         generateBookingRequest(state);
         saveGameToStorage(state);
@@ -908,7 +943,7 @@ function bindEvents(): void {
         switchTab('map', false);
         refreshAllUI();
         enqueueTrafficEvents(
-          [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
+          [{ direction: 'in', vehicle: 'car', targetTileIndex: PARKING_TILE_INDEX }],
           isMotionAllowed()
         );
         showToast(`Powodzenia od Dnia 1, ${getOwnerAddress(state)}!`, 'info');
@@ -1013,6 +1048,8 @@ function bindEvents(): void {
         try {
           const imported = importSaveJson(String(reader.result || ''));
           state = imported;
+          clearTraffic();
+          clearWalkers();
           saveGameToStorage(state);
           closeModalDialog();
           playSound('cash', state.soundEnabled);
@@ -1158,7 +1195,7 @@ function gameLoop(now: number): void {
             {
               direction: Math.random() < 0.55 ? 'in' : 'out',
               vehicle: 'car',
-              targetTileIndex: 38
+              targetTileIndex: PARKING_TILE_INDEX
             }
           ],
           isMotionAllowed()
@@ -1166,7 +1203,9 @@ function gameLoop(now: number): void {
       }
     }
 
-    updateAndRenderTraffic(dt, gameSpeed, isMotionAllowed());
+    const motionOk = isMotionAllowed();
+    updateAndRenderTraffic(dt, gameSpeed, motionOk);
+    updateAndRenderWalkers(state, getCurrentLocation(state).biome.id, dt, gameSpeed, motionOk);
 
     if (tickAccumulator >= PULSE_INTERVAL_SEC) {
       tickAccumulator -= PULSE_INTERVAL_SEC;
@@ -1223,6 +1262,7 @@ function gameLoop(now: number): void {
       if (progressEl) {
         progressEl.style.width = `${Math.min(100, Math.round(state.dayProgress * 100))}%`;
       }
+      syncMapEveningState(state);
     }
   }
 

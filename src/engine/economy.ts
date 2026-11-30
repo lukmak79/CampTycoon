@@ -92,7 +92,7 @@ export function countParkedCars(state: Pick<GameState, 'grid'>): {
   if (parkingTile.building.broken) return { parked: 0, capacity: cap };
 
   const freeCampers = state.grid
-    .filter((t) => t.building?.type === 'free_meadow' && !t.building.broken)
+    .filter((t) => (t.building?.type === 'free_meadow' || t.building?.type === 'glamping') && !t.building.broken)
     .reduce((sum, t) => sum + (t.building?.campers || 0), 0);
 
   const gastroCount = state.grid.filter(
@@ -157,6 +157,10 @@ export function getStaffDailyCost(state: Pick<GameState, 'worldLevel'>, id: Staf
 
 export function getFreeZoneCapacity(level = 1): number {
   return 2 + Math.max(1, Math.min(3, level));
+}
+
+export function getGlampingCapacity(level = 1): number {
+  return 1 + Math.max(1, Math.min(3, level)); // Lvl 1: 2, Lvl 2: 3, Lvl 3: 4
 }
 
 const STARTER_BUILDING_COUNTS: Partial<Record<BuildingType, number>> = {

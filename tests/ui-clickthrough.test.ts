@@ -67,6 +67,7 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     expect(welcomeScreen.hidden).toBe(true);
     expect(window.getComputedStyle(welcomeScreen).display).toBe('none');
     expect(document.getElementById('hud-owner-badge')!.textContent).toContain('Gospodarz: Łukasz');
+    expect(document.getElementById('gate-stars-text')!.textContent).toBe('★★★☆☆');
     expect(window.getComputedStyle(document.getElementById('panel-map')!).display).toBe('flex');
     expect(window.getComputedStyle(document.getElementById('panel-bookings')!).display).toBe('none');
     expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
@@ -120,8 +121,8 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
   it('exercises SVG map tiles (tree clearing, building inspection) and all 5 tabs', async () => {
     const modal = document.getElementById('game-modal') as HTMLDialogElement;
 
-    // Click a tree tile (row 1, col 0 => index 6)
-    const treeHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="6"]')!;
+    // Click a tree tile on 7x9 (row 1, col 0 => index 7)
+    const treeHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="7"]')!;
     treeHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.textContent).toContain('Wytnij drzewa');
@@ -129,8 +130,8 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.querySelector<HTMLButtonElement>('[data-action="clear-tree"]')!.click();
     expect(modal.hasAttribute('open')).toBe(false);
 
-    // Click Reception tile (row 6, col 1 => index 37)
-    const recHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="37"]')!;
+    // Click Reception tile on 7x9 (row 7, col 2 => index 51)
+    const recHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="51"]')!;
     recHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.textContent).toContain('Mała Recepcja');
@@ -172,15 +173,25 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     );
     expect(visiblePanels).toHaveLength(1);
 
-    // Start build again and place on free zone grass tile (row 2, col 5 => index 17)
+    // Start build again and place on free zone grass tile on 7x9 (row 2, col 6 => index 20)
     document.getElementById('tab-build')!.click();
     document
       .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="free_meadow"]')!
       .click();
     const freeGrassTile = document.querySelector<SVGRectElement>(
-      '.map-tile-hit[data-tile-index="17"]'
+      '.map-tile-hit[data-tile-index="20"]'
     )!;
     freeGrassTile.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
+
+    // Also build a regional Rental Marina on (1,4 => index 11) and verify water boats & trophy unlock
+    document.getElementById('tab-build')!.click();
+    document
+      .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="rental"]')!
+      .click();
+    document
+      .querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="11"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
 
     // Switch to Manage tab: slider, staff hire/fire, marketing
@@ -201,8 +212,10 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
       )!.textContent
     ).toContain('Zwolnij');
 
-    // Switch to Office tab: loan take/repay, scroll preservation, prestige modal
+    // Switch to Office tab: verify Gablota Pucharów, loan take/repay, scroll preservation, prestige modal
     document.getElementById('tab-office')!.click();
+    expect(document.getElementById('panel-office')!.textContent).toContain('Gablota Pucharów i Odznak');
+    expect(document.getElementById('panel-office')!.textContent).toContain('Admirał Przystani');
     const officeScroller = document.querySelector<HTMLElement>('#panel-office .tabpanel-scroll')!;
     officeScroller.scrollTop = 340;
     document.querySelector<HTMLButtonElement>('[data-action="take-loan"]')!.click();
@@ -241,20 +254,27 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     expect(modal.hasAttribute('open')).toBe(false);
     expect(document.getElementById('panel-map')!.textContent).toContain('Wizyty: 1');
 
-    // Click Parking tile (index 38) -> opens Parking modal with parked cars info
-    const parkingHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="38"]')!;
+    // Click Parking tile on 7x9 (index 52) -> opens Parking modal with parked cars info
+    const parkingHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="52"]')!;
     parkingHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.textContent).toContain('Zatoczka Parkingowa');
     expect(modal.textContent).toContain('Zaparkowane auta gości');
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
+    // Verify HUD season badge, entrance gate star sign (3 or 4 stars depending on Gienio prank bonus), lanterns, evening glow, and strolling walkers
+    expect(document.getElementById('hud-season-badge')!.textContent).toContain('Majówka');
+    expect(['★★★☆☆', '★★★★☆']).toContain(document.getElementById('gate-stars-text')!.textContent);
+    expect(document.getElementById('layer-lanterns')!.children.length).toBeGreaterThanOrEqual(4);
+
     // Verify live affordability update in Build menu + Traffic barrier arm lift
     const { updateAffordableButtonsInPlace } = await import('../src/render/panelsRenderer');
+    const { syncMapEveningState } = await import('../src/render/hudRenderer');
     const { createInitialState } = await import('../src/engine/state');
     const { clearTraffic, enqueueTrafficEvents, updateAndRenderTraffic } = await import(
       '../src/render/trafficSystem'
     );
+    const { clearWalkers, updateAndRenderWalkers } = await import('../src/render/walkerSystem');
 
     document.getElementById('tab-build')!.click();
     const lowState = createInitialState({ worldLevel: 1 });
@@ -271,9 +291,24 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     expect(barBuildBtn.disabled).toBe(false);
     expect(barBuildBtn.textContent).toContain('Wybierz pole');
 
-    // Test vehicle driving up to barrier gate and lifting the barrier arm
+    // Evening state activates at dayProgress >= 0.72
+    lowState.dayProgress = 0.78;
+    syncMapEveningState(lowState);
+    expect(document.getElementById('map-stage')!.dataset.evening).toBe('true');
+
+    // Strolling walkers populate along camp paths and spawn clickable tip bubble
+    clearWalkers();
+    for (let step = 0; step < 30; step++) {
+      updateAndRenderWalkers(lowState, 'river', 0.6, 1, true);
+    }
+    expect(document.getElementById('layer-walkers')!.children.length).toBeGreaterThanOrEqual(2);
+    expect(document.getElementById('walker-tip-btn')!.hidden).toBe(false);
+    document.getElementById('walker-tip-btn')!.click();
+    expect(document.getElementById('walker-tip-btn')!.hidden).toBe(true);
+
+    // Test vehicle driving up to barrier gate (x=350 on 7x9) and lifting the barrier arm
     clearTraffic();
-    enqueueTrafficEvents([{ direction: 'in', vehicle: 'caravan_rig', targetTileIndex: 14 }], true);
+    enqueueTrafficEvents([{ direction: 'in', vehicle: 'caravan_rig', targetTileIndex: 16 }], true);
     let lifted = false;
     for (let step = 0; step < 50; step++) {
       updateAndRenderTraffic(0.1, 1, true);

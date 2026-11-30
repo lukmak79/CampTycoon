@@ -401,13 +401,13 @@ button:not(:disabled):active {
   }
 
   .day-weather-box {
-    flex: 0 1 13.5rem;
+    flex: 0 1 14.8rem;
     padding: 0.3rem 0.6rem;
   }
 }
 
 .day-weather-box {
-  flex: 1 1 11rem;
+  flex: 1 1 11.5rem;
   min-inline-size: 0;
   background: var(--chrome-surface);
   border: 1px solid var(--chrome-border);
@@ -446,6 +446,31 @@ button:not(:disabled):active {
   background: linear-gradient(90deg, #f5b841, #4ade80);
   border-radius: 999px;
   transition: width 0.15s linear;
+}
+
+.season-chip {
+  margin-block-start: 0.24rem;
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  padding: 0.08rem 0.42rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(245, 184, 65, 0.14);
+  color: #fde68a;
+  border: 1px solid rgba(245, 184, 65, 0.38);
+}
+
+.season-chip[data-active="true"] {
+  background: #fcd34d;
+  color: #162b1f;
+  border-color: #fef08a;
+  font-weight: 800;
 }
 
 .speed-group {
@@ -608,8 +633,8 @@ button:not(:disabled):active {
 
 #map-stage {
   position: relative;
-  aspect-ratio: 3 / 4;
-  inline-size: min(100%, max(22rem, calc((100dvh - 11.2rem) * 0.84)));
+  aspect-ratio: 7 / 9;
+  inline-size: min(100%, max(22rem, calc((100dvh - 11.2rem) * 0.86)));
   block-size: auto;
   flex-shrink: 0;
   transition: inline-size 0.18s ease;
@@ -620,9 +645,9 @@ button:not(:disabled):active {
     padding: 0.65rem 0.9rem;
   }
 
-  /* On landscape tablets & desktops, keep map generously wide and readable (580px..880px) */
+  /* On landscape tablets & desktops, keep 7x9 map generously wide and readable */
   #map-stage {
-    inline-size: min(100%, max(36.5rem, calc((100dvh - 7.4rem) * 0.84)));
+    inline-size: min(100%, max(37.5rem, calc((100dvh - 7.4rem) * 0.86)));
   }
 }
 
@@ -658,6 +683,70 @@ button:not(:disabled):active {
 
 .map-zoom-btn:hover {
   background: #213f2e;
+}
+
+/* Strolling Walker Tip Bubble Button */
+.walker-tip-btn {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 16;
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  padding: 0.35rem 0.72rem;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #162b1f;
+  border: 2px solid var(--accent-border);
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-inline-size: min(18rem, 88%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
+}
+
+.walker-tip-btn:hover {
+  background: #fef3c7;
+  border-color: #92400e;
+}
+
+/* Warm Evening Overlay & Lanterns / Windows Glow */
+.evening-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+  z-index: 9;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(251, 146, 60, 0.12),
+    rgba(15, 23, 42, 0.34)
+  );
+}
+
+#map-stage[data-evening="true"] .evening-overlay {
+  opacity: 1;
+}
+
+#map-stage[data-evening="true"] .lantern-halo {
+  opacity: 0.34;
+}
+
+#map-stage[data-evening="true"] .lantern-halo-inner {
+  opacity: 0.74;
+}
+
+#map-stage[data-evening="true"] .lantern-bulb {
+  fill: #fef08a;
+}
+
+#map-stage[data-evening="true"] .evening-window {
+  fill: #fde047 !important;
 }
 
 /* Gienio Peek-a-Boo Mascot on Map */

@@ -76,6 +76,25 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
       '+40% stawki za noc, prywatna pergola z balią ogrodową oraz +0.03 oceny dziennie.'
     ]
   },
+  glamping: {
+    id: 'glamping',
+    name: 'Domki i Glamping',
+    icon: 'cabin',
+    zone: 'any',
+    desc: 'Całoroczne drewniane domki Brda i kopuły glampingowe. Goście meldują się bez rezerwacji i nigdy nie uciekają w deszczu ani podczas burzy.',
+    cost: 3400,
+    upkeep: 42,
+    canBuild: true,
+    canDemolish: true,
+    isGlamping: true,
+    levelNames: ['Domek Letniskowy Brda', 'Kopuła Glampingowa', 'Apartament Leśny z Balią'],
+    upgradeCosts: [0, 2600, 4600],
+    levelPerks: [
+      'Mieści 2 załogi jednocześnie, pełna odporność na deszcz i burzę (+40% popytu w niepogodę).',
+      'Mieści 3 załogi jednocześnie, +25% wyższa stawka dobowa i +0.04 oceny dziennie.',
+      'Mieści 4 załogi jednocześnie, +50% wyższa stawka dobowa, gorąca balia i +0.08 oceny dziennie.'
+    ]
+  },
   free_meadow: {
     id: 'free_meadow',
     name: 'Pole Free Zony',
@@ -93,6 +112,25 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
       'Miejsce dla 3 ekip jednocześnie, standardowa opłata wjazdowa.',
       'Miejsce dla 4 ekip jednocześnie, +15% wyższa opłata, +15% szybszy napływ.',
       'Miejsce dla 5 ekip jednocześnie, +30% wyższa opłata, +30% napływu i drewniana wiata.'
+    ]
+  },
+  rental: {
+    id: 'rental',
+    name: 'Przystań i Wypożyczalnia',
+    icon: 'kayak',
+    zone: 'any',
+    desc: 'Regionalna atrakcja rekreacyjna dopasowana do lokalizacji (kajaki, żaglówki, deski SUP, rowery MTB lub sauna alpejska). Ożywia wodę i generuje bilety.',
+    cost: 2600,
+    upkeep: 34,
+    canBuild: true,
+    canDemolish: true,
+    isRental: true,
+    levelNames: ['Wypożyczalnia Sprzętu', 'Centrum Sportów i Rekreacji', 'Kompleks Przygodowy VIP'],
+    upgradeCosts: [0, 2200, 4200],
+    levelPerks: [
+      'Sprzedaje bilety aktywnym gościom i wypuszcza sprzęt pływający na wodę.',
+      '+35% wyższy przychód z wypożyczeń, więcej sprzętu na wodzie i +0.04 oceny dziennie.',
+      '+70% przychodu z wypożyczeń, +10% zapytań o rezerwacje i +0.08 oceny dziennie.'
     ]
   },
   sanitary: {
