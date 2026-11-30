@@ -1,4 +1,4 @@
-export type SoundEffect = 'click' | 'cash' | 'build' | 'error';
+export type SoundEffect = 'click' | 'cash' | 'build' | 'error' | 'gienio';
 
 let audioCtx: AudioContext | null = null;
 
@@ -54,6 +54,15 @@ export function playSound(type: SoundEffect, enabled: boolean): void {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       osc.start(now);
       osc.stop(now + 0.18);
+    } else if (type === 'gienio') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(390, now);
+      osc.frequency.setValueAtTime(520, now + 0.08);
+      osc.frequency.setValueAtTime(680, now + 0.16);
+      gain.gain.setValueAtTime(0.085, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
     }
   } catch {
     // Ignore browser autoplay restrictions

@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../config/buildings';
 import type { RandomEventDef } from '../config/eventsAndReviews';
+import type { GienioPrank } from '../config/gienio';
 import { LOCATIONS } from '../config/locations';
 import { MISSIONS } from '../config/missions';
 import { getActiveBookingForTile } from '../engine/bookings';
@@ -557,5 +558,33 @@ export function openRandomEventModal(ev: RandomEventDef): void {
       </div>
     `,
     'closerequest'
+  );
+}
+
+export function openGienioModal(prank: GienioPrank): void {
+  openModalDialog(
+    prank.title,
+    'sparkles',
+    `
+      <div class="gienio-modal-hero">
+        <img src="./gienio.webp" width="144" height="128" alt="Orangutan Gienio, wesoła maskotka kempingu" class="gienio-modal-img" />
+      </div>
+      <p style="font-size:0.88rem;line-height:1.45;color:var(--text-main);font-weight:500;">
+        ${prank.story}
+      </p>
+      <div class="stack-sm">
+        <button type="button" class="btn-accent w-full" autofocus data-action="gienio-choice" data-choice="A">
+          ${prank.optALabel}
+        </button>
+        ${
+          prank.optBLabel
+            ? `<button type="button" class="btn-secondary w-full" data-action="gienio-choice" data-choice="B">
+                 ${prank.optBLabel}
+               </button>`
+            : ''
+        }
+      </div>
+    `,
+    'any'
   );
 }

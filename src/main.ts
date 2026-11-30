@@ -9,6 +9,7 @@ import {
   REQUIRED_PIN
 } from './config/constants';
 import type { RandomEventDef } from './config/eventsAndReviews';
+import { GIENIO_PRANKS, type GienioPrank } from './config/gienio';
 import { MARKETING_DEFS, STAFF_DEFS } from './config/staffAndMarketing';
 import {
   acceptBookingById,
@@ -63,6 +64,7 @@ import {
   openConfirmDemolishModal,
   openConfirmResetModal,
   openEmptyTileModal,
+  openGienioModal,
   openMissionsModal,
   openPrestigeModal,
   openRandomEventModal,
@@ -89,6 +91,66 @@ let pinResetTimer: number | null = null;
 let activeEvent: RandomEventDef | null = null;
 let speedBeforeEvent = 1;
 
+let activeGienioPrank: GienioPrank | null = null;
+let gienioModalOpen = false;
+let gienioCooldownSec = 12;
+let gienioHideSec = 0;
+let lastGienioId = '';
+let lastBananaSummonDay = 0;
+
+function getMapExtraState(): { gienioPeeking: boolean; canSummonGienio: boolean } {
+  return {
+    gienioPeeking: Boolean(activeGienioPrank && !gienioModalOpen),
+    canSummonGienio: Boolean(state && state.day !== lastBananaSummonDay && !activeGienioPrank)
+  };
+}
+
+function syncGienioPeekWidget(): void {
+  const btn = document.getElementById('gienio-peek-btn');
+  const bubble = document.getElementById('gienio-peek-bubble');
+  if (!btn) return;
+  if (activeGienioPrank && !gienioModalOpen) {
+    if (bubble) bubble.textContent = activeGienioPrank.peekLine;
+    btn.hidden = false;
+  } else {
+    btn.hidden = true;
+  }
+}
+
+function spawnGienioVisit(openImmediately = false): void {
+  const pool = GIENIO_PRANKS.filter((p) => p.id !== lastGienioId);
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || GIENIO_PRANKS[0];
+  lastGienioId = chosen.id;
+  activeGienioPrank = chosen;
+  gienioHideSec = 18;
+  playSound('gienio', state.soundEnabled);
+  syncGienioPeekWidget();
+
+  if (openImmediately) {
+    openGienioEncounter();
+    return;
+  }
+
+  if (currentTab === 'map') {
+    renderActiveTabPanel(state, currentTab, getMapExtraState());
+  }
+  if (typeof window !== 'undefined' && window.innerWidth < 1024 && currentTab !== 'map') {
+    showToast('Gienio zagląda na kemping! Zajrzyj na Mapę, ma coś dla Ciebie!', 'info');
+  }
+}
+
+function openGienioEncounter(): void {
+  if (!activeGienioPrank) return;
+  gienioModalOpen = true;
+  speedBeforeEvent = gameSpeed || 1;
+  setGameSpeed(0);
+  syncGienioPeekWidget();
+  openGienioModal(activeGienioPrank);
+  if (currentTab === 'map') {
+    renderActiveTabPanel(state, currentTab, getMapExtraState());
+  }
+}
+
 function syncZoomButton(): void {
   const zoomBtn = document.getElementById('btn-zoom');
   const stage = document.getElementById('map-stage');
@@ -108,8 +170,9 @@ function syncZoomButton(): void {
 function refreshAllUI(): void {
   renderMap(state, buildModeType);
   updateHUD(state, gameSpeed, buildModeType, currentTab);
-  renderActiveTabPanel(state, currentTab);
+  renderActiveTabPanel(state, currentTab, getMapExtraState());
   syncZoomButton();
+  syncGienioPeekWidget();
 }
 
 function setGameSpeed(speed: number): void {
@@ -147,7 +210,7 @@ function switchTab(tab: TabId, focusTabBtn = false): void {
   });
 
   renderMap(state, buildModeType);
-  renderActiveTabPanel(state, currentTab);
+  renderActiveTabPanel(state, currentTab, getMapExtraState());
   updateHUD(state, gameSpeed, buildModeType, currentTab);
 }
 
@@ -785,6 +848,10 @@ function bindEvents(): void {
           motionEnabled: state.motionEnabled,
           theme: state.theme
         });
+        activeGienioPrank = null;
+        gienioModalOpen = false;
+        gienioCooldownSec = 10;
+        lastBananaSummonDay = 0;
         generateBookingRequest(state);
         generateBookingRequest(state);
         saveGameToStorage(state);
@@ -793,6 +860,43 @@ function bindEvents(): void {
         switchTab('map', false);
         refreshAllUI();
         showToast('Rozpoczęto nową grę od Dnia 1!', 'info');
+        break;
+      }
+
+      case 'summon-gienio': {
+        if (state.day === lastBananaSummonDay || activeGienioPrank) break;
+        lastBananaSummonDay = state.day;
+        spawnGienioVisit(true);
+        break;
+      }
+
+      case 'open-gienio': {
+        playSound('gienio', state.soundEnabled);
+        openGienioEncounter();
+        break;
+      }
+
+      case 'gienio-choice': {
+        if (!activeGienioPrank) {
+          closeModalDialog();
+          break;
+        }
+        const isChoiceB =
+          actionBtn.dataset.choice === 'B' && typeof activeGienioPrank.applyB === 'function';
+        const outcome = isChoiceB
+          ? activeGienioPrank.applyB!(state)
+          : activeGienioPrank.applyA(state);
+        state.stats.gienioVisits = (state.stats.gienioVisits || 0) + 1;
+        activeGienioPrank = null;
+        gienioModalOpen = false;
+        gienioCooldownSec = 32 + Math.random() * 20;
+        playSound('cash', state.soundEnabled);
+        closeModalDialog();
+        setGameSpeed(speedBeforeEvent || 1);
+        runMissionCheckWithFeedback();
+        refreshAllUI();
+        saveGameToStorage(state);
+        showToast(outcome.toast, outcome.toastType);
         break;
       }
 
@@ -946,13 +1050,23 @@ function bindEvents(): void {
     }
   });
 
-  // Restore simulation speed if random event dialog is dismissed with Escape
+  // Restore simulation speed if random event or Gienio dialog is dismissed with Escape
   const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
   dialog?.addEventListener('close', () => {
     dialog.returnValue = '';
     if (activeEvent) {
       activeEvent = null;
       setGameSpeed(speedBeforeEvent || 1);
+    }
+    if (gienioModalOpen) {
+      gienioModalOpen = false;
+      activeGienioPrank = null;
+      gienioCooldownSec = 30;
+      syncGienioPeekWidget();
+      setGameSpeed(speedBeforeEvent || 1);
+      if (currentTab === 'map') {
+        renderActiveTabPanel(state, currentTab, getMapExtraState());
+      }
     }
   });
 }
@@ -966,6 +1080,27 @@ function gameLoop(now: number): void {
   if (isUnlocked && gameSpeed > 0 && state) {
     state.dayProgress += (dt * gameSpeed) / DAY_DURATION_SEC;
     tickAccumulator += dt * gameSpeed;
+
+    // Gienio spontaneous visit timer (runs on wall-clock dt while game is active & no modal open)
+    const modalEl = document.getElementById('game-modal') as HTMLDialogElement | null;
+    if (!modalEl?.open) {
+      if (activeGienioPrank) {
+        gienioHideSec -= dt;
+        if (gienioHideSec <= 0) {
+          activeGienioPrank = null;
+          gienioCooldownSec = 34 + Math.random() * 20;
+          syncGienioPeekWidget();
+          if (currentTab === 'map') {
+            renderActiveTabPanel(state, currentTab, getMapExtraState());
+          }
+        }
+      } else {
+        gienioCooldownSec -= dt;
+        if (gienioCooldownSec <= 0) {
+          spawnGienioVisit(false);
+        }
+      }
+    }
 
     if (tickAccumulator >= PULSE_INTERVAL_SEC) {
       tickAccumulator -= PULSE_INTERVAL_SEC;
@@ -985,7 +1120,7 @@ function gameLoop(now: number): void {
         (pulseRes.mapChanged && currentTab === 'map') ||
         currentTab === 'office'
       ) {
-        renderActiveTabPanel(state, currentTab);
+        renderActiveTabPanel(state, currentTab, getMapExtraState());
       }
       updateHUD(state, gameSpeed, buildModeType, currentTab);
     }

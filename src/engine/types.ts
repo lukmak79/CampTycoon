@@ -191,6 +191,7 @@ export interface GameStats {
   treesCleared: number;
   upgradesDone: number;
   marketingLaunched: number;
+  gienioVisits?: number;
 }
 
 export interface ActiveMarketing {

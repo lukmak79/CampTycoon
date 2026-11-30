@@ -224,5 +224,16 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     expect(modal.textContent).toContain('Zresetować postęp gry?');
     document.querySelector<HTMLButtonElement>('[data-action="confirm-reset"]')!.click();
     expect(document.getElementById('hud-day')!.textContent).toContain('Dzień 1');
+
+    // Summon Gienio via banana button on Map panel, verify Gienio modal & reward redemption
+    const summonBtn = document.querySelector<HTMLButtonElement>('[data-action="summon-gienio"]')!;
+    expect(summonBtn.disabled).toBe(false);
+    summonBtn.click();
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.querySelector('img.gienio-modal-img')).not.toBeNull();
+
+    document.querySelector<HTMLButtonElement>('[data-action="gienio-choice"][data-choice="A"]')!.click();
+    expect(modal.hasAttribute('open')).toBe(false);
+    expect(document.getElementById('panel-map')!.textContent).toContain('Wizyty: 1');
   });
 });

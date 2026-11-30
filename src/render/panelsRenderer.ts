@@ -32,11 +32,20 @@ function chipClassForTone(tone: 'good' | 'fair' | 'high' | 'extreme'): string {
   return 'chip-extreme';
 }
 
-export function renderMapOverviewPanel(state: GameState): string {
+export interface MapPanelExtra {
+  gienioPeeking: boolean;
+  canSummonGienio: boolean;
+}
+
+export function renderMapOverviewPanel(
+  state: GameState,
+  extra: MapPanelExtra = { gienioPeeking: false, canSummonGienio: true }
+): string {
   const loc = getCurrentLocation(state);
   const sanitaries = state.grid.filter((t) => t.building?.type === 'sanitary');
   const brokenTiles = state.grid.filter((t) => t.building?.broken);
   const treesLeft = state.grid.filter((t) => t.terrain === 'tree').length;
+  const gienioVisits = state.stats.gienioVisits || 0;
   const activeMission =
     state.missionIndex < MISSIONS.length ? MISSIONS[state.missionIndex] : null;
 
@@ -103,6 +112,39 @@ export function renderMapOverviewPanel(state: GameState): string {
              </div>`
           : `<div class="state-box state-box-good">Wszystkie 30 wyzwań ukończone! Rozwijaj kolejne lokalizacje w zakładce Biuro.</div>`
       }
+
+      <div class="surface-card stack-sm">
+        <div style="display:flex;align-items:center;gap:0.7rem;">
+          <img src="./gienio.webp" width="56" height="50" alt="Maskotka Gienio" style="width:3.3rem;height:auto;flex-shrink:0;" />
+          <div style="min-inline-size:0;flex:1;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+              <h3 style="font-size:0.95rem;">Maskotka kempingu: Gienio</h3>
+              <span class="status-chip chip-high">Wizyty: ${gienioVisits}</span>
+            </div>
+            <p style="font-size:0.79rem;color:var(--text-muted);margin-top:0.15rem;">
+              Gienio co jakiś czas wygląda zza rogu mapy, robi psoty i rozdaje prezenty.
+            </p>
+          </div>
+        </div>
+        ${
+          extra.gienioPeeking
+            ? `<button type="button" class="btn-accent w-full" data-action="open-gienio">
+                 ${iconSvg('sparkles', 'ui-icon-sm')} Gienio właśnie macha na mapie! Zobacz co ma!
+               </button>`
+            : `<button
+                 type="button"
+                 class="${extra.canSummonGienio ? 'btn-accent' : 'btn-secondary'} w-full"
+                 ${extra.canSummonGienio ? '' : 'disabled'}
+                 data-action="summon-gienio"
+               >
+                 ${
+                   extra.canSummonGienio
+                     ? 'Zostaw banana przy płocie (Zawołaj Gienia!)'
+                     : 'Gienio zjadł już dzisiejszego banana (wróci sam za chwilę)'
+                 }
+               </button>`
+        }
+      </div>
 
       <div class="stack-sm">
         <h3 style="font-size:0.95rem;">Status techniczny obiektów</h3>
@@ -554,7 +596,11 @@ export function renderOfficePanel(state: GameState): string {
   `;
 }
 
-export function renderActiveTabPanel(state: GameState, activeTab: TabId): void {
+export function renderActiveTabPanel(
+  state: GameState,
+  activeTab: TabId,
+  mapExtra?: MapPanelExtra
+): void {
   const mapPanel = document.getElementById('panel-map');
   const bookingsPanel = document.getElementById('panel-bookings');
   const buildPanel = document.getElementById('panel-build');
@@ -580,7 +626,7 @@ export function renderActiveTabPanel(state: GameState, activeTab: TabId): void {
   });
 
   if (activeTab === 'map' && mapPanel) {
-    mapPanel.innerHTML = renderMapOverviewPanel(state);
+    mapPanel.innerHTML = renderMapOverviewPanel(state, mapExtra);
   } else if (activeTab === 'bookings' && bookingsPanel) {
     bookingsPanel.innerHTML = renderBookingsPanel(state);
   } else if (activeTab === 'build' && buildPanel) {

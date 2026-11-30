@@ -588,6 +588,67 @@ button:not(:disabled):active {
   background: #213f2e;
 }
 
+/* Gienio Peek-a-Boo Mascot on Map */
+.gienio-peek-btn {
+  position: absolute;
+  bottom: 0;
+  left: 0.65rem;
+  z-index: 18;
+  padding: 0.25rem 0.25rem 0;
+  border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.gienio-peek-btn:hover .gienio-peek-img {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.gienio-speech {
+  background: #fffbeb;
+  color: #162b1f;
+  border: 2px solid var(--accent-border);
+  border-radius: 12px 12px 12px 2px;
+  padding: 0.3rem 0.6rem;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 12rem;
+  text-align: left;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+.gienio-peek-img {
+  display: block;
+  width: 5.8rem;
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  transform-origin: bottom center;
+  transition: transform 0.18s ease;
+}
+
+.gienio-modal-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(circle at 50% 65%, rgba(245, 184, 65, 0.25), transparent 70%);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.75rem 0;
+  overflow: hidden;
+}
+
+.gienio-modal-img {
+  display: block;
+  width: 9rem;
+  height: auto;
+}
+
 /* Panels column */
 .panels-column {
   flex: 1;
@@ -1151,10 +1212,9 @@ dialog::backdrop {
 /* ================= TOASTS & FLOATING REVENUE BUBBLES ================= */
 .toast-stack {
   position: fixed;
-  bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px));
-  left: 0.75rem;
-  right: 4rem;
-  max-width: 24rem;
+  bottom: calc(5.1rem + env(safe-area-inset-bottom, 0px));
+  right: 0.75rem;
+  width: min(22rem, calc(100vw - 1.5rem));
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -1348,5 +1408,14 @@ dialog::backdrop {
 
   body[data-motion="on"]:not([data-paused="true"]) .weather-storm {
     animation: rainFall 0.28s linear infinite;
+  }
+
+  @keyframes gienioBob {
+    0%, 100% { transform: translateY(2px) rotate(-1.5deg); }
+    50% { transform: translateY(-3px) rotate(2deg); }
+  }
+
+  body[data-motion="on"]:not([data-paused="true"]) .gienio-peek-img {
+    animation: gienioBob 1.8s ease-in-out infinite;
   }
 }
