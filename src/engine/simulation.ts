@@ -119,6 +119,9 @@ export function runSimulationPulse(
   let bookingsChanged = false;
 
   const weather = WEATHERS[state.weatherIndex] || WEATHERS[0];
+  const biomeId = getCurrentLocation(state).biome.id;
+  const isSunnyBeach =
+    biomeId === 'baltic' && (weather.id === 'sun' || weather.id === 'heat');
   const marketingId = state.marketing ? state.marketing.id : null;
   const recLvl = getReceptionLevel(state);
   const parkingTile = getParkingTile(state);
@@ -126,7 +129,7 @@ export function runSimulationPulse(
   const parkingLvl = parkingTile?.building && !parkingTile.building.broken ? parkingTile.building.level : 0;
 
   // 1. Booking inquiries
-  let bookingChance = 0.24 * (1 + (recLvl - 1) * 0.15);
+  let bookingChance = 0.24 * (1 + (recLvl - 1) * 0.15) * (isSunnyBeach ? 1.25 : 1);
   if (state.staff.receptionist) bookingChance *= 1.25;
   if (marketingId === 'social') bookingChance *= 1.35;
   if (marketingId === 'camper_portal') bookingChance *= 1.55;
@@ -184,6 +187,7 @@ export function runSimulationPulse(
       lvlAttract *
       recFreeBonus *
       parkingFreeBonus *
+      (biomeId === 'lake' ? 1.25 : 1) *
       (marketingId === 'social' ? 1.35 : 1);
 
     const currentCampers = tile.building.campers || 0;
@@ -206,8 +210,8 @@ export function runSimulationPulse(
       mapChanged = true;
     } else if (
       currentCampers > 0 &&
-      (weather.id === 'storm' || weather.id === 'rain') &&
-      rng() < 0.25
+      (weather.id === 'storm' || (weather.id === 'rain' && biomeId !== 'mountains')) &&
+      rng() < (biomeId === 'river' && weather.id === 'rain' ? 0.15 : 0.25)
     ) {
       tile.building.campers = currentCampers - 1;
       traffic.push({
@@ -224,7 +228,8 @@ export function runSimulationPulse(
     const { parked } = countParkedCars(state);
     if (parked > 0 && rng() < 0.34) {
       const rate = getParkingDailyRatePerCar(parkingTile.building.level);
-      const fee = Math.max(8, Math.round(parked * rate * 0.25 * prestigeMult));
+      const balticMult = biomeId === 'baltic' ? 1.35 : 1;
+      const fee = Math.max(8, Math.round(parked * rate * 0.25 * balticMult * prestigeMult));
       state.money += fee;
       state.todayFinance.parking += fee;
       state.stats.totalRevenue += fee;
@@ -266,6 +271,8 @@ export function runSimulationPulse(
 
       if (type === 'bar' && rng() < 0.38 * Math.min(1.2, barDemand)) {
         const split = 1 / Math.sqrt(barCount);
+        const regionalBarMult =
+          (biomeId === 'lake' ? 1.2 : 1) * (isSunnyBeach ? 1.25 : 1);
         const earn = Math.round(
           state.prices.bar *
             Math.min(totalGuests, 14) *
@@ -275,6 +282,7 @@ export function runSimulationPulse(
             gastroFestMult *
             lvlMult *
             split *
+            regionalBarMult *
             prestigeMult
         );
         if (earn > 0) {
@@ -285,6 +293,8 @@ export function runSimulationPulse(
         }
       } else if (type === 'restaurant' && rng() < 0.34 * Math.min(1.2, restDemand)) {
         const split = 1 / Math.sqrt(restCount);
+        const regionalRestMult =
+          (biomeId === 'alps' ? 1.2 : 1) * (isSunnyBeach ? 1.25 : 1);
         const earn = Math.round(
           state.prices.restaurant *
             Math.min(totalGuests, 12) *
@@ -293,6 +303,7 @@ export function runSimulationPulse(
             gastroFestMult *
             lvlMult *
             split *
+            regionalRestMult *
             prestigeMult
         );
         if (earn > 0) {
@@ -402,7 +413,8 @@ export function runEndOfDay(
     const { parked } = countParkedCars(state);
     if (parked > 0) {
       const rate = getParkingDailyRatePerCar(parkingTile.building.level);
-      const dailyParkingEarn = Math.round(parked * rate * 0.65 * prestigeMult);
+      const balticMult = loc.biome.id === 'baltic' ? 1.35 : 1;
+      const dailyParkingEarn = Math.round(parked * rate * 0.65 * balticMult * prestigeMult);
       state.money += dailyParkingEarn;
       state.todayFinance.parking += dailyParkingEarn;
       state.stats.totalRevenue += dailyParkingEarn;
@@ -574,6 +586,11 @@ function updateRatingAndReviews(state: GameState): void {
   const recLvl = getReceptionLevel(state);
   if (recLvl === 2) delta += 0.03;
   else if (recLvl >= 3) delta += 0.06;
+
+  if (getCurrentLocation(state).biome.id === 'mountains') {
+    const standingTrees = state.grid.filter((t) => t.terrain === 'tree').length;
+    delta += Math.min(0.08, standingTrees * 0.01);
+  }
 
   state.grid.forEach((t) => {
     if (!t.building || t.building.broken) return;

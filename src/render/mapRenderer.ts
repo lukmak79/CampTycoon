@@ -12,6 +12,7 @@ import type { BuildingType, GameState, Tile } from '../engine/types';
 import {
   getBiomeShoreAndBoatSVG,
   getBuildingSVG,
+  getInlandWaterTileSVG,
   getTreeSVG
 } from './svgSprites';
 
@@ -101,6 +102,78 @@ export function applyBiomeToMapSVG(state: GameState): void {
 
   const waterLbl = document.getElementById('map-water-label');
   if (waterLbl) waterLbl.textContent = loc.waterLabel;
+
+  // Morph Parcel / Free Zone boundary, wooden fence, gravel roads, and zone headers per location
+  const freeCol = loc.freeZoneStartCol ?? 4;
+  const freeX = freeCol * 100;
+
+  const lawnZoneRect = document.getElementById('lawn-zone-rect');
+  if (lawnZoneRect) {
+    lawnZoneRect.setAttribute('width', String(freeX + 5));
+  }
+
+  const freeZonePath = document.getElementById('free-zone-path');
+  if (freeZonePath) {
+    freeZonePath.setAttribute(
+      'd',
+      `M ${freeX - 2},95 L 600,95 L 600,705 L ${freeX - 2},705 C ${freeX - 8},580 ${freeX + 4},450 ${freeX - 2},320 C ${freeX - 6},220 ${freeX + 3},150 ${freeX - 2},95 Z`
+    );
+  }
+
+  const fenceGroup = document.getElementById('zone-fence-group');
+  if (fenceGroup) {
+    const topStartY = loc.biome.id === 'lake' ? 205 : 125;
+    fenceGroup.innerHTML = `
+      <line x1="${freeX}" y1="${topStartY}" x2="${freeX}" y2="425" stroke-dasharray="12 6" />
+      <line x1="${freeX}" y1="465" x2="${freeX}" y2="692" stroke-dasharray="12 6" />
+      <circle cx="${freeX}" cy="425" r="3.5" fill="#5c3a1c" stroke="none" />
+      <circle cx="${freeX}" cy="465" r="3.5" fill="#5c3a1c" stroke="none" />
+    `;
+  }
+
+  const pathsGroup = document.getElementById('layer-paths');
+  if (pathsGroup) {
+    const spineTopY = loc.biome.id === 'lake' ? 215 : 136;
+    const eastEndX = Math.min(552, freeX + 70);
+    pathsGroup.innerHTML = `
+      <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,${spineTopY}" fill="none" stroke="#c3b18a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 298,445 L ${eastEndX - 30},445 Q ${eastEndX},445 ${eastEndX + 12},412" fill="none" stroke="#c3b18a" stroke-width="20" stroke-linecap="round" />
+
+      <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,${spineTopY}" fill="none" stroke="#e5d7b8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 298,445 L ${eastEndX - 30},445 Q ${eastEndX},445 ${eastEndX + 12},412" fill="none" stroke="#e5d7b8" stroke-width="14" stroke-linecap="round" />
+    `;
+  }
+
+  const parcelLbl = document.getElementById('label-parcel-zone');
+  if (parcelLbl) {
+    const parcelCenterX =
+      loc.biome.id === 'mountains' || loc.biome.id === 'alps'
+        ? Math.round((100 + freeX) / 2)
+        : Math.round(freeX / 2);
+    parcelLbl.setAttribute('transform', `translate(${parcelCenterX}, 118)`);
+  }
+
+  const freeLbl = document.getElementById('label-free-zone');
+  const freeRect = document.getElementById('label-free-rect');
+  const freeText = document.getElementById('label-free-text');
+  if (freeLbl) {
+    const freeCenterX = Math.round(freeX + (600 - freeX) / 2);
+    const freeLabelY = loc.biome.id === 'baltic' || loc.biome.id === 'alps' ? 214 : 118;
+    freeLbl.setAttribute('transform', `translate(${freeCenterX}, ${freeLabelY})`);
+    if (freeCol >= 5) {
+      freeRect?.setAttribute('x', '-44');
+      freeRect?.setAttribute('width', '88');
+      if (freeText) freeText.textContent = 'FREE VIP';
+    } else {
+      freeRect?.setAttribute('x', '-58');
+      freeRect?.setAttribute('width', '116');
+      if (freeText) freeText.textContent = 'FREE ZONA';
+    }
+  }
 }
 
 export function renderMap(
@@ -122,7 +195,9 @@ export function renderMap(
     const x = tile.c * 100;
     const y = tile.r * 100;
 
-    if (tile.terrain === 'tree') {
+    if (tile.r >= 1 && tile.terrain === 'water') {
+      objHTML += `<g transform="translate(${x}, ${y})">${getInlandWaterTileSVG(tile.r, tile.c, biome)}</g>`;
+    } else if (tile.terrain === 'tree') {
       objHTML += `<g transform="translate(${x}, ${y})">${getTreeSVG(tile.index, biome)}</g>`;
     } else if (tile.building) {
       const b = tile.building;
@@ -146,8 +221,8 @@ export function renderMap(
 
       if (b.level > 1) {
         inner += `
-          <rect x="8" y="78" width="24" height="14" rx="5" fill="#162b1f" stroke="#facc15" stroke-width="1"/>
-          <text x="20" y="88.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="9" font-weight="700" fill="#fde047">L${b.level}</text>
+          <rect x="7" y="76" width="28" height="16" rx="5.5" fill="#162b1f" stroke="#facc15" stroke-width="1.3"/>
+          <text x="21" y="87.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="10.5" font-weight="700" fill="#fde047">L${b.level}</text>
         `;
       }
 

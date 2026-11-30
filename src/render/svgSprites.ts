@@ -131,6 +131,89 @@ export function getBiomeShoreAndBoatSVG(biome: BiomePalette): string {
   return `${boat}${shoreDetails}`;
 }
 
+export function getInlandWaterTileSVG(r: number, c: number, biome: BiomePalette): string {
+  const [w0, w1, w2] = biome.waterStops;
+  const [s0, s1] = biome.shoreStops;
+
+  if (biome.id === 'lake') {
+    // Masurian sailboat cove at (1,2) and (1,3)
+    const isLeft = c === 2;
+    const extras = isLeft
+      ? `<g class="svg-boat" filter="url(#softShadow)">
+           <ellipse cx="56" cy="48" rx="18" ry="8" fill="#f8fafc" stroke="#334155" stroke-width="1.3"/>
+           <polygon points="56,22 56,46 70,46" fill="#fef08a" stroke="#ca8a04" stroke-width="0.9"/>
+         </g>`
+      : `<rect x="64" y="26" width="22" height="8" rx="2" fill="#9c6b3b" stroke="#694522" stroke-width="1.2"/>
+         <circle cx="24" cy="76" r="5" fill="#3f7d43"/>
+         <circle cx="32" cy="80" r="4" fill="#4d8f4f"/>`;
+    return `
+      <g>
+        <path d="M 4,-8 L 96,-8 L 94,76 Q 50,94 6,76 Z" fill="${s0}" stroke="${s1}" stroke-width="2"/>
+        <path d="M 10,-8 L 90,-8 L 86,66 Q 50,82 14,66 Z" fill="${w1}"/>
+        <path d="M 18,28 Q 50,40 82,28" fill="none" stroke="${biome.foamColor}" stroke-width="2.2" opacity="0.7"/>
+        ${extras}
+      </g>
+    `;
+  }
+
+  if (biome.id === 'baltic') {
+    // Wide Baltic beach lagoon & Lifeguard Tower at (1,4) and (1,5)
+    const isTower = c === 5;
+    const feature = isTower
+      ? `<g filter="url(#softShadow)">
+           <line x1="56" y1="84" x2="62" y2="54" stroke="#f8fafc" stroke-width="2.6"/>
+           <line x1="82" y1="84" x2="76" y2="54" stroke="#f8fafc" stroke-width="2.6"/>
+           <rect x="56" y="42" width="26" height="15" rx="2.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+           <polygon points="53,42 69,32 85,42" fill="#f8fafc" stroke="#dc2626" stroke-width="1.2"/>
+         </g>`
+      : `<g>
+           <path d="M 22,78 Q 42,68 62,79" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+           <circle cx="74" cy="74" r="9" fill="#0284c7" stroke="#ffffff" stroke-width="1.4"/>
+         </g>`;
+    return `
+      <g>
+        <path d="M 0,-8 L 100,-8 L 100,88 Q 52,98 4,82 Z" fill="${s0}"/>
+        <path d="M 4,-8 L 100,-8 L 100,56 Q 52,68 10,50 Z" fill="${w2}"/>
+        <path d="M 12,46 Q 52,60 96,50" fill="none" stroke="${biome.foamColor}" stroke-width="3" opacity="0.85"/>
+        ${feature}
+      </g>
+    `;
+  }
+
+  if (biome.id === 'mountains') {
+    // Bieszczady rocky mountain stream along column 0 (r=1, r=2) with timber footbridge on r=2
+    const bridge =
+      r === 2
+        ? `<g filter="url(#softShadow)">
+             <rect x="14" y="38" width="66" height="18" rx="3" fill="#9c6b3b" stroke="#5c3a1c" stroke-width="1.5"/>
+             <line x1="26" y1="38" x2="26" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
+             <line x1="46" y1="38" x2="46" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
+             <line x1="66" y1="38" x2="66" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
+           </g>`
+        : '';
+    return `
+      <g>
+        <path d="M 8,-8 L 82,-8 Q 92,48 74,94 L 12,94 Q 4,48 8,-8 Z" fill="${s0}"/>
+        <path d="M 18,-8 L 70,-8 Q 80,48 62,94 L 22,94 Q 12,48 18,-8 Z" fill="${w1}"/>
+        <path d="M 38,6 Q 48,46 36,86" fill="none" stroke="${biome.foamColor}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+        <ellipse cx="18" cy="26" rx="9" ry="6" fill="#78716c" stroke="#44403c" stroke-width="1"/>
+        <ellipse cx="74" cy="72" rx="10" ry="6.5" fill="#78716c" stroke="#44403c" stroke-width="1"/>
+        ${bridge}
+      </g>
+    `;
+  }
+
+  // Alpine twin glacial fjord inlets at (1,0) and (1,5)
+  return `
+    <g>
+      <path d="M 4,-8 L 96,-8 L 90,82 Q 50,96 10,82 Z" fill="${s0}" stroke="${s1}" stroke-width="1.8"/>
+      <path d="M 12,-8 L 88,-8 L 82,70 Q 50,84 18,70 Z" fill="${w0}"/>
+      <path d="M 20,-4 L 80,-4 L 74,56 Q 50,68 26,56 Z" fill="${w2}" opacity="0.82"/>
+      <ellipse cx="${c === 0 ? 78 : 22}" cy="78" rx="11" ry="6" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+    </g>
+  `;
+}
+
 export function getVehicleSVG(vehicleType: VehicleType): string {
   if (vehicleType === 'camper') {
     return `
@@ -376,12 +459,12 @@ export function getBuildingSVG(
           ${extrasSVG}
           <rect x="12" y="12" width="10" height="10" rx="2" fill="#334155" stroke="#facc15" stroke-width="1.2"/>
           <circle cx="17" cy="17" r="2" fill="#facc15"/>
-          <rect x="64" y="10" width="26" height="16" rx="5" fill="${isPrem ? '#92400e' : '#1e3528'}" stroke="#fef3c7" stroke-width="1"/>
-          <text x="77" y="21.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="9.5" font-weight="700" fill="#fef3c7">${code}</text>
+          <rect x="60" y="9" width="30" height="18" rx="6" fill="${isPrem ? '#92400e' : '#162b1f'}" stroke="#fef3c7" stroke-width="1.3"/>
+          <text x="75" y="21.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#fef3c7">${code}</text>
           ${
             booking
               ? getVehicleSVG(booking.vehicleType)
-              : `<text x="50" y="52" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="10" font-weight="700" fill="#1e3528" opacity="0.82">${isPrem ? 'VIP WOLNA' : 'WOLNA'}</text>`
+              : `<text x="50" y="53" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11" font-weight="700" fill="#162b1f" opacity="0.88">${isPrem ? 'VIP WOLNA' : 'WOLNA'}</text>`
           }
         </g>
       `;

@@ -3,6 +3,7 @@ import { FAIR_PRICES } from '../config/constants';
 import { SIMULATED_GUEST_GROUPS } from '../config/staffAndMarketing';
 import {
   calculateBookingFinancials,
+  getCurrentLocation,
   getPriceDemandFactor,
   getReceptionLevel
 } from './economy';
@@ -105,9 +106,11 @@ export function generateBookingRequest(
   const chosenTile = parcelTiles[Math.floor(rng() * parcelTiles.length)];
   const building = chosenTile.building!;
   const isPrem = building.type === 'parcel_prem';
+  const biomeId = getCurrentLocation(state).biome.id;
   const startOffset = Math.floor(rng() * 3);
   const startDay = state.day + startOffset;
-  const nights = Math.floor(rng() * 3) + 1;
+  const nights =
+    biomeId === 'alps' ? Math.floor(rng() * 4) + 2 : Math.floor(rng() * 3) + 1;
 
   if (!isParcelFreeForRange(state, chosenTile.index, startDay, nights)) {
     return { created: false, autoAccepted: false, deposit: 0 };
@@ -136,7 +139,9 @@ export function generateBookingRequest(
     parcelType: building.type,
     startDay,
     nights,
-    pricePerNight: Math.round(basePrice * (1 + (building.level - 1) * 0.2)),
+    pricePerNight: Math.round(
+      basePrice * (1 + (building.level - 1) * 0.2) * (biomeId === 'alps' && isPrem ? 1.2 : 1)
+    ),
     createdDay: state.day
   };
 

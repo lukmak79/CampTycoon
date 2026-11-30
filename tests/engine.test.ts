@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
 import { RANDOM_EVENT_IDS, resolveRandomEvent } from '../src/config/eventsAndReviews';
+import { GIENIO_PRANK_IDS, resolveGienioPrank } from '../src/config/gienio';
+import { LOCATIONS } from '../src/config/locations';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
@@ -184,5 +186,63 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
         expect(evExp.rewardA).toBeGreaterThan(evStart.rewardA);
       }
     }
+  });
+
+  it('scales all 9 Gienio tasks and gifts upward with camp expansion', () => {
+    const starter = createInitialState({ worldLevel: 1 });
+    const expanded = createInitialState({ worldLevel: 4 });
+    expanded.money = 40000;
+    expanded.grid[13].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P1' };
+    expanded.grid[14].building = { type: 'parcel_prem', level: 3, broken: false, parcelCode: 'P2' };
+    expanded.grid[21].building = { type: 'bar', level: 3, broken: false };
+    expanded.grid[26].building = { type: 'restaurant', level: 3, broken: false };
+    expanded.grid[27].building = { type: 'playground', level: 3, broken: false };
+    expanded.grid[39].building = { type: 'sanitary', level: 3, broken: false, cleanliness: 70 };
+
+    for (const id of GIENIO_PRANK_IDS) {
+      const pStart = resolveGienioPrank(id, starter);
+      const pExp = resolveGienioPrank(id, expanded);
+      expect(pExp.rewardA).toBeGreaterThan(pStart.rewardA);
+      if (pStart.rewardB > 0) {
+        expect(pExp.rewardB).toBeGreaterThan(pStart.rewardB);
+      }
+      if (pStart.costA > 0) {
+        expect(pExp.costA).toBeGreaterThan(pStart.costA);
+      }
+    }
+
+    const before = expanded.money;
+    const recPrank = resolveGienioPrank('potato_stamp_reception', expanded);
+    recPrank.applyA(expanded);
+    expect(expanded.money - before).toBe(recPrank.rewardA - recPrank.costA);
+  });
+
+  it('builds distinct map topologies, zone proportions, and starter setups across all 5 locations', () => {
+    const signatures = new Set<string>();
+
+    for (let lvl = 1; lvl <= LOCATIONS.length; lvl++) {
+      const s = createInitialState({ worldLevel: lvl });
+      const waterCount = s.grid.filter((t) => t.terrain === 'water').length;
+      const treeCount = s.grid.filter((t) => t.terrain === 'tree').length;
+      const freeTiles = s.grid.filter((t) => t.zone === 'free').length;
+      const parcelTiles = s.grid.filter((t) => t.zone === 'parcel').length;
+
+      // Essential entrance facilities always exist
+      expect(s.grid.some((t) => t.building?.type === 'reception')).toBe(true);
+      expect(s.grid.some((t) => t.building?.type === 'parking')).toBe(true);
+      expect(s.grid.some((t) => t.building?.type === 'sanitary')).toBe(true);
+      expect(s.grid.some((t) => t.building?.parcelCode === 'P1')).toBe(true);
+      expect(s.grid.some((t) => t.building?.parcelCode === 'P2')).toBe(true);
+
+      signatures.add(`${waterCount}:${treeCount}:${freeTiles}:${parcelTiles}`);
+    }
+
+    // Every single level 1..5 has a unique terrain & zone signature
+    expect(signatures.size).toBe(5);
+
+    // Level 5 Alpy VIP starts with a VIP Parcela Premium on P1 and 5 parcel columns
+    const alps = createInitialState({ worldLevel: 5 });
+    const p1 = alps.grid.find((t) => t.building?.parcelCode === 'P1');
+    expect(p1?.building?.type).toBe('parcel_prem');
   });
 });

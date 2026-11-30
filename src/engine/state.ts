@@ -44,17 +44,24 @@ export interface InitialStateOptions {
 export function createInitialState(opts: InitialStateOptions = {}): GameState {
   const worldLevel = opts.worldLevel ?? 1;
   const loc = LOCATIONS[Math.min(LOCATIONS.length - 1, Math.max(0, worldLevel - 1))];
+  const freeStartCol = loc.freeZoneStartCol ?? FREE_ZONE_START_COL;
+  const waterSet = new Set(loc.waterTiles.map(([wr, wc]) => `${wr}:${wc}`));
+  const treeSet = new Set(loc.treeTiles.map(([tr, tc]) => `${tr}:${tc}`));
   const grid: Tile[] = [];
   let parcelCounter = 1;
 
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
       const idx = r * GRID_COLS + c;
+      const coordKey = `${r}:${c}`;
       let terrain: Tile['terrain'] = 'grass';
-      let zone: Tile['zone'] = c >= FREE_ZONE_START_COL ? 'free' : 'parcel';
+      let zone: Tile['zone'] = c >= freeStartCol ? 'free' : 'parcel';
       let building: Tile['building'] = null;
 
-      if (r === 0) {
+      const starterParcel = loc.starterParcels.find((p) => p.r === r && p.c === c);
+      const starterMeadow = loc.starterMeadows.find((m) => m.r === r && m.c === c);
+
+      if (r === 0 || waterSet.has(coordKey)) {
         terrain = 'water';
         zone = 'water';
       } else if (r === GRID_ROWS - 1) {
@@ -66,32 +73,31 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
         building = { type: 'parking', level: 1, broken: false };
       } else if (r === 6 && c === 3) {
         building = { type: 'sanitary', level: 1, broken: false, cleanliness: 96 };
-      } else if (r === 2 && (c === 1 || c === 2)) {
+      } else if (starterParcel) {
         building = {
-          type: 'parcel_std',
+          type: starterParcel.type,
           level: 1,
           broken: false,
           parcelCode: `P${parcelCounter++}`
         };
-      } else if ((r === 2 || r === 3) && c === 4) {
+      } else if (starterMeadow) {
         building = {
           type: 'free_meadow',
           level: 1,
           broken: false,
-          campers: r === 2 ? 2 : 1
+          campers: starterMeadow.campers
         };
-      } else if (
-        (r === 1 && (c === 0 || c === 3 || c === 5)) ||
-        (r === 3 && c === 0) ||
-        (r === 4 && (c === 1 || c === 5)) ||
-        (r === 5 && (c === 0 || c === 4))
-      ) {
+      } else if (treeSet.has(coordKey)) {
         terrain = 'tree';
       }
 
       grid.push({ index: idx, r, c, terrain, zone, building });
     }
   }
+
+  const p1Tile = grid.find((t) => t.building?.parcelCode === 'P1');
+  const p1Type = p1Tile?.building?.type === 'parcel_prem' ? 'parcel_prem' : 'parcel_std';
+  const p1Rate = p1Type === 'parcel_prem' ? FAIR_PRICES.parcel_prem : FAIR_PRICES.parcel_std;
 
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
@@ -120,22 +126,27 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
     autoAcceptBookings: false,
     marketing: null,
     pendingBookings: [],
-    bookings: [
-      {
-        id: 'bk_starter_p1',
-        guestName: 'Załoga #102 (przyczepa kempingowa)',
-        vehicleType: 'caravan',
-        tileIndex: 2 * GRID_COLS + 1,
-        parcelCode: 'P1',
-        parcelType: 'parcel_std',
-        startDay: 1,
-        nights: 2,
-        pricePerNight: FAIR_PRICES.parcel_std,
-        createdDay: 1,
-        depositPaid: Math.round(FAIR_PRICES.parcel_std * 2 * 0.3),
-        depositRate: 0.3
-      }
-    ],
+    bookings: p1Tile
+      ? [
+          {
+            id: 'bk_starter_p1',
+            guestName:
+              p1Type === 'parcel_prem'
+                ? 'Załoga #102 (kamper zintegrowany VIP)'
+                : 'Załoga #102 (przyczepa kempingowa)',
+            vehicleType: p1Type === 'parcel_prem' ? 'camper' : 'caravan',
+            tileIndex: p1Tile.index,
+            parcelCode: 'P1',
+            parcelType: p1Type,
+            startDay: 1,
+            nights: 2,
+            pricePerNight: p1Rate,
+            createdDay: 1,
+            depositPaid: Math.round(p1Rate * 2 * 0.3),
+            depositRate: 0.3
+          }
+        ]
+      : [],
     reviews: [
       {
         day: 1,

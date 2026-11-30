@@ -394,7 +394,11 @@ export function openPrestigeModal(state: GameState): void {
           </div>
           <span class="status-chip chip-high">${formatMoney(next.buyoutCost)}</span>
         </div>
-        <p style="font-size:0.8rem;color:var(--text-muted);">${next.desc}</p>
+        <p style="font-size:0.82rem;color:var(--text-muted);">${next.desc}</p>
+        <div class="state-box state-box-good stack-sm" style="font-size:0.8rem;">
+          <div><strong>Specjalny bonus regionu (${next.perkTitle}):</strong> ${next.perkDesc}</div>
+          <div style="color:var(--text-muted);"><strong>Nowa mapa:</strong> ${next.layoutSummary}.</div>
+        </div>
         <div class="state-box stack-sm">
           <div style="font-weight:700;font-size:0.8rem;">Wymagania wykupu nowej działki:</div>
           <div style="display:flex;justify-content:space-between;font-size:0.79rem;">
@@ -439,12 +443,13 @@ export function openPrestigeModal(state: GameState): void {
     const isCur = l.level === loc.level;
     const isPast = l.level < loc.level;
     return `
-      <div class="state-box ${isCur ? 'state-box-good' : ''}" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.55rem 0.7rem;">
+      <div class="state-box ${isCur ? 'state-box-good' : ''}" style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;padding:0.6rem 0.75rem;">
         <div>
-          <div style="font-weight:700;font-size:0.82rem;">Lv ${l.level}: ${l.name} ${isCur ? '(Teraz)' : isPast ? '(Ukończony)' : ''}</div>
-          <div style="font-size:0.74rem;color:var(--text-muted);">Koszty x${l.costMult.toFixed(2)}, Opłata miejscowa ${Math.round(l.taxRate * 100)}%, Prestiż +${(l.level - 1) * 12}%</div>
+          <div style="font-weight:700;font-size:0.85rem;">Lv ${l.level}: ${l.name} ${isCur ? '(Teraz)' : isPast ? '(Ukończony)' : ''}</div>
+          <div style="font-size:0.77rem;font-weight:600;margin-top:0.12rem;">${l.perkTitle}: ${l.perkDesc}</div>
+          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.12rem;">${l.layoutSummary} | Koszty x${l.costMult.toFixed(2)}, Opłata ${Math.round(l.taxRate * 100)}%, Prestiż +${(l.level - 1) * 12}%</div>
         </div>
-        <strong style="font-size:0.78rem;">${l.buyoutCost > 0 ? formatMoney(l.buyoutCost) : 'Start'}</strong>
+        <strong style="font-size:0.8rem;white-space:nowrap;">${l.buyoutCost > 0 ? formatMoney(l.buyoutCost) : 'Start'}</strong>
       </div>
     `;
   }).join('');
@@ -512,9 +517,9 @@ export function openSettingsModal(state: GameState): void {
       </div>
 
       <div class="state-box stack-sm">
-        <div style="font-weight:700;font-size:0.82rem;">Legenda stref mapy:</div>
+        <div style="font-weight:700;font-size:0.82rem;">Legenda stref mapy (${getCurrentLocation(state).name}):</div>
         <p style="font-size:0.78rem;color:var(--text-muted);">
-          Lewa i środkowa część (kolumny 1 do 4) to <strong>Strefa Parceli</strong> na rezerwacje. Prawa strona (kolumny 5 do 6) to otwarta <strong>Free Zona</strong> dla namiotów. U dołu biegnie droga dojazdowa ze szlabanem przy Recepcji.
+          Kolumny 1 do ${getCurrentLocation(state).freeZoneStartCol} to <strong>Strefa Parceli</strong> na rezerwacje kamperów i przyczep. Kolumny ${getCurrentLocation(state).freeZoneStartCol + 1} do 6 to otwarta <strong>Free Zona</strong> dla namiotów. U dołu biegnie droga dojazdowa ze szlabanem przy Recepcji i Parkingiem.
         </p>
       </div>
 

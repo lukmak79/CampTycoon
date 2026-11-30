@@ -99,6 +99,14 @@ export interface LocationDef {
   weatherHarshness: number;
   priceStrictness: number;
   startMoney: number;
+  freeZoneStartCol: number;
+  layoutSummary: string;
+  perkTitle: string;
+  perkDesc: string;
+  waterTiles: Array<[number, number]>;
+  treeTiles: Array<[number, number]>;
+  starterParcels: Array<{ r: number; c: number; type: 'parcel_std' | 'parcel_prem' }>;
+  starterMeadows: Array<{ r: number; c: number; campers: number }>;
   desc: string;
   biome: BiomePalette;
 }

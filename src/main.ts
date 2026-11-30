@@ -9,7 +9,11 @@ import {
   REQUIRED_PIN
 } from './config/constants';
 import type { RandomEventDef } from './config/eventsAndReviews';
-import { GIENIO_PRANKS, type GienioPrank } from './config/gienio';
+import {
+  pickScaledGienioPrank,
+  resolveGienioPrank,
+  type GienioPrank
+} from './config/gienio';
 import { MARKETING_DEFS, STAFF_DEFS } from './config/staffAndMarketing';
 import {
   acceptBookingById,
@@ -141,8 +145,7 @@ function syncGienioPeekWidget(): void {
 }
 
 function spawnGienioVisit(openImmediately = false): void {
-  const pool = GIENIO_PRANKS.filter((p) => p.id !== lastGienioId);
-  const chosen = pool[Math.floor(Math.random() * pool.length)] || GIENIO_PRANKS[0];
+  const chosen = pickScaledGienioPrank(state, lastGienioId);
   lastGienioId = chosen.id;
   activeGienioPrank = chosen;
   gienioHideSec = 18;
@@ -157,13 +160,14 @@ function spawnGienioVisit(openImmediately = false): void {
   if (currentTab === 'map') {
     renderActiveTabPanel(state, currentTab, getMapExtraState());
   }
-  if (typeof window !== 'undefined' && window.innerWidth < 1024 && currentTab !== 'map') {
+  if (typeof window !== 'undefined' && window.innerWidth < 960 && currentTab !== 'map') {
     showToast('Gienio zagląda na kemping! Zajrzyj na Mapę, ma coś dla Ciebie!', 'info');
   }
 }
 
 function openGienioEncounter(): void {
   if (!activeGienioPrank) return;
+  activeGienioPrank = resolveGienioPrank(activeGienioPrank.id, state);
   gienioModalOpen = true;
   speedBeforeEvent = gameSpeed || 1;
   setGameSpeed(0);
@@ -807,8 +811,9 @@ function bindEvents(): void {
         switchTab('map', false);
         refreshAllUI();
         saveGameToStorage(state);
+        const p1Idx = state.grid.find((t) => t.building?.parcelCode === 'P1')?.index ?? 13;
         enqueueTrafficEvents(
-          [{ direction: 'in', vehicle: 'camper', targetTileIndex: 13 }],
+          [{ direction: 'in', vehicle: 'camper', targetTileIndex: p1Idx }],
           isMotionAllowed()
         );
         showToast(
@@ -1252,6 +1257,22 @@ function bootstrap(): void {
   bindEvents();
   refreshAllUI();
   initPinLock();
+
+  // When rotating a tablet from landscape split-view (>=960px) to portrait (<960px),
+  // automatically show the Map tab so the campground map never disappears behind an open panel.
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const splitMql = window.matchMedia('(min-width: 960px)');
+    const handleViewportModeChange = (e: MediaQueryListEvent): void => {
+      if (!e.matches && currentTab !== 'map') {
+        switchTab('map', false);
+      } else {
+        refreshAllUI();
+      }
+    };
+    if (typeof splitMql.addEventListener === 'function') {
+      splitMql.addEventListener('change', handleViewportModeChange);
+    }
+  }
 
   if (loaded.migratedFromLegacy) {
     window.setTimeout(() => {

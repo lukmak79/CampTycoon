@@ -98,6 +98,15 @@ export function renderMapOverviewPanel(
       <h2 class="panel-heading">${iconSvg('map')} Stan Pola: ${loc.name}</h2>
     </div>
     <div class="tabpanel-scroll stack-md">
+      <div class="surface-card stack-sm">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong style="font-size:0.9rem;">Cecha regionu: ${loc.perkTitle}</strong>
+          <span class="status-chip chip-good">Lv ${loc.level}/5</span>
+        </div>
+        <p style="font-size:0.83rem;color:var(--text-main);">${loc.perkDesc}</p>
+        <p style="font-size:0.78rem;color:var(--text-muted);">Układ terenu: ${loc.layoutSummary} (drzew na polu: ${treesLeft}).</p>
+      </div>
+
       ${
         activeMission
           ? `<div class="surface-card stack-sm">

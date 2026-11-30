@@ -284,5 +284,17 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
       }
     }
     expect(lifted).toBe(true);
+
+    // Verify SVG map morphs zone fences, headers, and inland water coves across levels
+    const { renderMap } = await import('../src/render/mapRenderer');
+    const mazuryState = createInitialState({ worldLevel: 2 });
+    renderMap(mazuryState, null);
+    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('x1="300"');
+    expect(document.getElementById('map-water-label')!.textContent).toBe('JEZIORO');
+
+    const alpsState = createInitialState({ worldLevel: 5 });
+    renderMap(alpsState, null);
+    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('x1="500"');
+    expect(document.getElementById('label-free-text')!.textContent).toBe('FREE VIP');
   });
 });

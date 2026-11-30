@@ -15,7 +15,29 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.0,
     priceStrictness: 1.0,
     startMoney: 8500,
-    desc: 'Przyjazny kemping startowy nad rzeką. Niskie koszty utrzymania i spokojna ekonomia pozwalają swobodnie rozbudować pole.',
+    freeZoneStartCol: 4,
+    layoutSummary: 'Klasyczne zakole rzeki (4 kolumny parceli, 2 kolumny łąki, 7 drzew)',
+    perkTitle: 'Osłonięta dolina',
+    perkDesc: 'Deszcz o 40% rzadziej płoszy namiotowiczów, a wycinka drzew i naprawy są najtańsze.',
+    waterTiles: [],
+    treeTiles: [
+      [1, 0],
+      [1, 3],
+      [1, 5],
+      [3, 0],
+      [4, 1],
+      [4, 5],
+      [5, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_std' },
+      { r: 2, c: 2, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 4, campers: 2 },
+      { r: 3, c: 4, campers: 1 }
+    ],
+    desc: 'Przyjazny kemping startowy nad spokojną rzeką. Zbalansowany układ 4+2 i łagodna pogoda pozwalają swobodnie rozwinąć pole.',
     biome: {
       id: 'river',
       waterStops: ['#1d6d91', '#2e95ba', '#53b8d6'],
@@ -45,7 +67,34 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.1,
     priceStrictness: 1.04,
     startMoney: 10500,
-    desc: 'Popularny przystanek żeglarski nad jeziorem. Koszty budowy +20% i opłata 8%, a w zamian stały bonus prestiżu +12% do przychodów.',
+    freeZoneStartCol: 3,
+    layoutSummary: 'Zatoka żeglarska wcinająca się w brzeg (układ 3+3 z szeroką przystanią namiotową)',
+    perkTitle: 'Przystań żeglarska',
+    perkDesc: 'Ruch na polach Free Zony +25% oraz +20% wyższe obroty w Barze dzięki załogom z jeziora.',
+    waterTiles: [
+      [1, 2],
+      [1, 3]
+    ],
+    treeTiles: [
+      [1, 0],
+      [1, 5],
+      [3, 0],
+      [3, 3],
+      [4, 1],
+      [4, 4],
+      [5, 0],
+      [5, 4],
+      [5, 5]
+    ],
+    starterParcels: [
+      { r: 2, c: 0, type: 'parcel_std' },
+      { r: 2, c: 1, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 4, campers: 2 },
+      { r: 3, c: 5, campers: 2 }
+    ],
+    desc: 'Mazurski półwysep z własną zatoką jachtową i poszerzoną Free Zoną (3 kolumny). Bonus prestiżu +12% do przychodów.',
     biome: {
       id: 'lake',
       waterStops: ['#164e78', '#2570a4', '#489cc9'],
@@ -75,7 +124,36 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.25,
     priceStrictness: 1.08,
     startMoney: 13000,
-    desc: 'Nadmorski pas z szeroką plażą, parawanami i morską bryzą. Opłata miejscowa 10%, stały bonus prestiżu +24%.',
+    freeZoneStartCol: 4,
+    layoutSummary: 'Szeroka zatoka plażowa z wieżą ratownika i pas nadmorskich sosen (11 drzew)',
+    perkTitle: 'Szczyt sezonu plażowego',
+    perkDesc: 'W Słoneczne dni i Upał +25% zapytań o rezerwacje i utargu gastro oraz +35% zysku z Parkingu.',
+    waterTiles: [
+      [1, 4],
+      [1, 5]
+    ],
+    treeTiles: [
+      [1, 0],
+      [1, 2],
+      [2, 0],
+      [2, 3],
+      [3, 0],
+      [4, 0],
+      [4, 2],
+      [4, 5],
+      [5, 0],
+      [5, 4],
+      [6, 5]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_std' },
+      { r: 3, c: 1, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 4, campers: 2 },
+      { r: 3, c: 5, campers: 2 }
+    ],
+    desc: 'Nadmorski pas wydm z plażą strzeżoną i gęstym borem sosnowym. Opłata klimatyczna 10%, stały bonus prestiżu +24%.',
     biome: {
       id: 'baltic',
       waterStops: ['#13405e', '#1f648a', '#3d8cb0'],
@@ -105,7 +183,38 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.38,
     priceStrictness: 1.12,
     startMoney: 16000,
-    desc: 'Górska polana nad kamienistym potokiem z wyższym kosztem dowozu materiałów (+65%) i opłatą 12%. Bonus prestiżu +36%.',
+    freeZoneStartCol: 3,
+    layoutSummary: 'Górski potok z kładką po lewej i gęsta puszcza karpacka (układ 3+3, 13 świerków)',
+    perkTitle: 'Dzika przyroda Bieszczad',
+    perkDesc: 'Każde zachowane drzewo podnosi dzienny przyrost oceny (+0.01/szt., do +0.08), a namioty nie uciekają w zwykłym deszczu.',
+    waterTiles: [
+      [1, 0],
+      [2, 0]
+    ],
+    treeTiles: [
+      [1, 2],
+      [1, 3],
+      [1, 5],
+      [2, 3],
+      [2, 5],
+      [3, 0],
+      [3, 5],
+      [4, 0],
+      [4, 2],
+      [4, 5],
+      [5, 0],
+      [5, 4],
+      [6, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_std' },
+      { r: 3, c: 1, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 4, campers: 2 },
+      { r: 3, c: 4, campers: 2 }
+    ],
+    desc: 'Leśna polana wzdłuż rwącego potoku, gdzie wycinkę warto planować z głową. Bonus prestiżu +36% do wszystkich przychodów.',
     biome: {
       id: 'mountains',
       waterStops: ['#1c5d6e', '#2c8496', '#56b2bf'],
@@ -135,7 +244,37 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.5,
     priceStrictness: 1.16,
     startMoney: 20000,
-    desc: 'Wysokogórski kurort dla wymagających załóg kamperowych. Opłata 14% i koszty x1.90, w zamian stały bonus prestiżu +48%.',
+    freeZoneStartCol: 5,
+    layoutSummary: 'Półwysep między zatokami fiordu (układ 5+1 pod kampery VIP, na starcie Parcela Premium P1)',
+    perkTitle: 'Kurort klasy VIP',
+    perkDesc: 'Parcele Premium i Restauracja generują +20% przychodu, a goście rezerwują dłuższe pobyty (2 do 5 nocy).',
+    waterTiles: [
+      [1, 0],
+      [1, 5]
+    ],
+    treeTiles: [
+      [1, 1],
+      [1, 4],
+      [2, 0],
+      [2, 4],
+      [3, 0],
+      [3, 4],
+      [4, 0],
+      [4, 3],
+      [5, 0],
+      [5, 4],
+      [6, 0],
+      [6, 5]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_prem' },
+      { r: 2, c: 2, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 5, campers: 2 },
+      { r: 3, c: 5, campers: 1 }
+    ],
+    desc: 'Prestiżowy półwysep otoczony szmaragdowymi zatokami fiordu z 5 kolumnami pod kampery i gotową Parcelą Premium na start. Bonus prestiżu +48%.',
     biome: {
       id: 'alps',
       waterStops: ['#0f526b', '#157a94', '#3eb3c8'],
