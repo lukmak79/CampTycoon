@@ -15,8 +15,6 @@ export const LEGACY_SAVE_KEYS = [
 
 export const DAY_DURATION_SEC = 28;
 export const PULSE_INTERVAL_SEC = 2.2;
-export const REQUIRED_PIN = '2137';
-export const PIN_SESSION_KEY = 'camping_tycoon_pin_ok';
 
 export const TREE_CLEAR_COST = 200;
 export const REPAIR_COST = 250;

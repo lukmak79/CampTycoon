@@ -10,7 +10,8 @@ import {
   countParkedCars,
   getDemolishRefund,
   getDynamicBuildCost,
-  getParkingTile
+  getParkingTile,
+  sanitizeOwnerName
 } from '../src/engine/economy';
 import { countActiveGuests, runEndOfDay } from '../src/engine/simulation';
 import {
@@ -334,5 +335,22 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
         expect(Math.abs(pad.x - curb.x) < 0.5 || Math.abs(pad.y - curb.y) < 0.5).toBe(true);
       }
     }
+  });
+
+  it('sanitizes ownerName and addresses the owner by name in Gienio, events, reviews, and end-of-day reports', () => {
+    expect(sanitizeOwnerName('  <script>Łukasz</script>  ')).toBe('scriptŁukasz/script');
+    const state = createInitialState({ ownerName: 'Łukasz', worldLevel: 1 });
+
+    const prank = resolveGienioPrank('pickle_jar_coins', state);
+    expect(prank.peekLine).toContain('Łukasz');
+    expect(prank.story).toContain('Łukasz');
+    expect(prank.applyA(state).toast).toContain('Łukasz');
+
+    const ev = resolveRandomEvent('acoustic_evening', state);
+    expect(ev.desc).toContain('Łukasz');
+
+    const dayRes = runEndOfDay(state, () => 0.5);
+    expect(dayRes.toasts.some((t) => t.message.includes('Łukasz'))).toBe(true);
+    expect(state.reviews[0].text).toContain('Łukasz');
   });
 });

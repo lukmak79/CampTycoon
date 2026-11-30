@@ -15,6 +15,7 @@ import {
   getCurrentLocation,
   getDynamicBuildCost,
   getNextLocation,
+  getOwnerAddress,
   getPrestigeRevenueMult,
   getPriceLabel,
   getReceptionLevel,
@@ -549,7 +550,7 @@ export function renderOfficePanel(state: GameState): string {
 
   return `
     <div class="panel-header-strip">
-      <h2 class="panel-heading">${iconSvg('briefcase')} Biuro i Finanse</h2>
+      <h2 class="panel-heading">${iconSvg('briefcase')} Biuro właściciela: ${getOwnerAddress(state, 'Kemping')}</h2>
     </div>
     <div class="tabpanel-scroll stack-md">
       <div class="hero-expansion-card stack-sm">

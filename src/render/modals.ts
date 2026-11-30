@@ -13,6 +13,7 @@ import {
   getDemolishRefund,
   getFreeZoneCapacity,
   getNextLocation,
+  getOwnerAddress,
   getParkingDailyRatePerCar,
   getPrestigeRevenueMult,
   getReceptionLevel,
@@ -434,7 +435,7 @@ export function openPrestigeModal(state: GameState): void {
   } else {
     nextSection = `
       <div class="state-box state-box-good">
-        <strong>Osiągnięto najwyższy poziom ekspansji!</strong> Prowadzisz kurort Alpy VIP z pełnym bonusem prestiżu +${prestigePct}%.
+        <strong>Gratulacje, ${getOwnerAddress(state)}! Osiągnięto najwyższy poziom ekspansji!</strong> Prowadzisz kurort Alpy VIP z pełnym bonusem prestiżu +${prestigePct}%.
       </div>
     `;
   }
@@ -536,8 +537,8 @@ export function openSettingsModal(state: GameState): void {
 
         ${restoreLegacyBtn}
 
-        <button type="button" class="btn-secondary w-full" data-action="lock-pin">
-          ${iconSvg('lock', 'ui-icon-sm')} Zablokuj ekran kodem PIN
+        <button type="button" class="btn-secondary w-full" data-action="change-owner-name">
+          Zmień imię właściciela (teraz: <strong>${getOwnerAddress(state, 'Nie podano')}</strong>)
         </button>
 
         <button type="button" class="btn-danger w-full" data-action="prompt-reset">

@@ -12,42 +12,53 @@
 <body data-motion="on" data-paused="false">
   <a href="#main-workspace" class="skip-link visually-hidden">Przejdź do głównego obszaru gry</a>
 
-  <!-- PIN Lock Screen (2137) -->
-  <section id="pin-lock-screen" class="pin-overlay" aria-labelledby="pin-heading">
-    <div class="pin-card">
-      <div class="brand-mark" aria-hidden="true">
-        <svg class="ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 4L3 20h18L12 4zm0 6l4.5 10h-9L12 10z" />
-        </svg>
+  <!-- Owner Name Welcome Screen -->
+  <section id="welcome-screen" class="welcome-overlay" aria-labelledby="welcome-heading">
+    <div class="welcome-card">
+      <div class="welcome-hero">
+        <img src="./gienio.webp" width="96" height="85" alt="Orangutan Gienio machający na powitanie" class="welcome-mascot-img" />
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4L3 20h18L12 4zm0 6l4.5 10h-9L12 10z" />
+          </svg>
+        </div>
       </div>
-      <h2 id="pin-heading" style="font-size:1.3rem;color:#fcd34d;margin-top:0.55rem;">Camping Tycoon</h2>
-      <p style="font-size:0.8rem;color:#cfe4d6;margin-top:0.2rem;text-align:center;">
-        Wpisz czterocyfrowy kod dostępu PIN, aby otworzyć bramę kempingu
+
+      <h2 id="welcome-heading" class="welcome-title">Witaj w Camping Tycoon!</h2>
+      <p class="welcome-lead">
+        Przedstaw się załodze i Gieniowi, aby goście oraz komunikaty na polu zwracały się do Ciebie po imieniu.
       </p>
 
-      <div id="pin-dots" class="pin-dots" role="status" aria-label="Wprowadzono 0 z 4 cyfr kodu PIN">
-        <span class="pin-dot" data-filled="false"></span>
-        <span class="pin-dot" data-filled="false"></span>
-        <span class="pin-dot" data-filled="false"></span>
-        <span class="pin-dot" data-filled="false"></span>
-      </div>
+      <form id="owner-welcome-form" class="welcome-form" action="#" method="post" aria-labelledby="welcome-heading" novalidate>
+        <div class="welcome-field">
+          <label for="owner-name-input" class="welcome-label">
+            Twoje imię lub ksywka: <span aria-hidden="true">*</span>
+          </label>
+          <span id="owner-name-hint" class="welcome-hint">Od 2 do 24 znaków (możesz zmienić później w Ustawieniach).</span>
+          <input
+            type="text"
+            id="owner-name-input"
+            name="ownerName"
+            class="welcome-input"
+            required
+            minlength="2"
+            maxlength="24"
+            autocomplete="given-name"
+            enterkeyhint="done"
+            aria-invalid="false"
+            aria-describedby="owner-name-hint"
+            data-error="owner-name-error"
+          />
+          <div id="owner-name-error" class="welcome-error">
+            <span class="welcome-error-badge" role="img" aria-label="Błąd">!</span>
+            Podaj swoje imię (co najmniej 2 znaki), aby otworzyć bramę kempingu.
+          </div>
+        </div>
 
-      <div id="pin-error" role="alert" style="min-block-size:1.3rem;font-size:0.78rem;font-weight:700;color:#fca5a5;text-align:center;"></div>
-
-      <div class="pin-keypad" role="group" aria-label="Klawiatura kodu PIN">
-        <button type="button" class="pin-key" data-pin-digit="1">1</button>
-        <button type="button" class="pin-key" data-pin-digit="2">2</button>
-        <button type="button" class="pin-key" data-pin-digit="3">3</button>
-        <button type="button" class="pin-key" data-pin-digit="4">4</button>
-        <button type="button" class="pin-key" data-pin-digit="5">5</button>
-        <button type="button" class="pin-key" data-pin-digit="6">6</button>
-        <button type="button" class="pin-key" data-pin-digit="7">7</button>
-        <button type="button" class="pin-key" data-pin-digit="8">8</button>
-        <button type="button" class="pin-key" data-pin-digit="9">9</button>
-        <button type="button" class="pin-key" data-pin-action="clear" style="font-size:0.86rem;">Wyczyść</button>
-        <button type="button" class="pin-key" data-pin-digit="0">0</button>
-        <button type="button" class="pin-key" data-pin-action="backspace" aria-label="Usuń ostatnią cyfrę">Cofnij</button>
-      </div>
+        <button type="submit" id="welcome-submit-btn" class="btn-accent w-full welcome-submit-btn">
+          Otwórz bramę kempingu
+        </button>
+      </form>
     </div>
   </section>
 
@@ -61,7 +72,10 @@
               <path d="M12 4L3 20h18L12 4zm0 6l4.5 10h-9L12 10z" />
             </svg>
           </span>
-          <h1 class="brand-title">Camping Tycoon</h1>
+          <div>
+            <h1 class="brand-title">Camping Tycoon</h1>
+            <span id="hud-owner-badge" class="brand-owner-sub" hidden></span>
+          </div>
         </div>
 
         <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">

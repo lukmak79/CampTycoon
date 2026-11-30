@@ -20,6 +20,7 @@ import {
   getBuildingUpkeep,
   getCurrentLocation,
   getFreeZoneCapacity,
+  getOwnerAddress,
   getParkingDailyRatePerCar,
   getParkingTile,
   getPrestigeRevenueMult,
@@ -81,6 +82,7 @@ export function countActiveGuests(state: GameState): number {
 
 export function checkMissions(state: GameState): ToastNotice[] {
   const toasts: ToastNotice[] = [];
+  const owner = getOwnerAddress(state);
   let completedAny = false;
 
   while (state.missionIndex < MISSIONS.length) {
@@ -90,7 +92,7 @@ export function checkMissions(state: GameState): ToastNotice[] {
       state.missionIndex += 1;
       completedAny = true;
       toasts.push({
-        message: `Wyzwanie ${state.missionIndex}/${MISSIONS.length} ukończone! Nagroda +${formatMoney(m.reward)}`,
+        message: `Brawo, ${owner}! Wyzwanie ${state.missionIndex}/${MISSIONS.length} ukończone (+${formatMoney(m.reward)})`,
         type: 'success'
       });
     } else {
@@ -100,7 +102,7 @@ export function checkMissions(state: GameState): ToastNotice[] {
 
   if (completedAny && state.missionIndex >= MISSIONS.length) {
     toasts.push({
-      message: 'Ukończyłeś wszystkie 30 wyzwań Camping Tycoon!',
+      message: `Wielkie gratulacje, ${owner}! Ukończyłeś wszystkie 30 wyzwań Camping Tycoon!`,
       type: 'success'
     });
   }
@@ -541,9 +543,10 @@ export function runEndOfDay(
     }
   }
 
+  const owner = getOwnerAddress(state);
   const net = grossToday - totalOut;
   toasts.push({
-    message: `Podsumowanie dnia ${finishedDay}: ${net >= 0 ? '+' : ''}${formatMoney(net)}`,
+    message: `${net >= 0 ? `Dobra robota, ${owner}!` : `Uwaga, ${owner}:`} Podsumowanie dnia ${finishedDay}: ${net >= 0 ? '+' : ''}${formatMoney(net)}`,
     type: net >= 0 ? 'success' : 'warn'
   });
 

@@ -1,5 +1,10 @@
 import { getCampEventMetrics } from './eventsAndReviews';
-import { formatMoney, getFreeZoneCapacity, getReceptionLevel } from '../engine/economy';
+import {
+  formatMoney,
+  getFreeZoneCapacity,
+  getOwnerAddress,
+  getReceptionLevel
+} from '../engine/economy';
 import type { GameState } from '../engine/types';
 
 export interface GienioOutcome {
@@ -50,6 +55,7 @@ function roundTo(amount: number, step = 25): number {
 
 export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioPrank {
   const m = getCampEventMetrics(state);
+  const owner = getOwnerAddress(state);
   const recLvl = getReceptionLevel(state);
   const sanitaryLevels = state.grid
     .filter((t) => t.building?.type === 'sanitary')
@@ -63,9 +69,9 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       );
       return {
         id,
-        peekLine: 'Psst! Wykopałem coś pod sosną!',
+        peekLine: `Psst, ${owner}! Wykopałem coś pod sosną!`,
         title: 'Gienio i słoik po ogórkach',
-        story: `Gienio wyturlał spod krzaków wielki słoik po kiszonych ogórkach wypchany monetami z całego pola i z dumą stawia na ladzie recepcji ${formatMoney(cash)}.`,
+        story: `${owner}, zobacz co mam! Gienio wyturlał spod krzaków wielki słoik po kiszonych ogórkach wypchany monetami i z dumą stawia przed Tobą ${formatMoney(cash)}.`,
         optALabel: `Przybij piątkę i odbierz znalezisko (+${formatMoney(cash)})`,
         costA: 0,
         rewardA: cash,
@@ -74,7 +80,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.money += cash;
           s.stats.totalRevenue += cash;
           return {
-            toast: `Prezent od Gienia: +${formatMoney(cash)} ze słoika pod sosną!`,
+            toast: `Prezent od Gienia dla Ciebie, ${owner}: +${formatMoney(cash)} ze słoika!`,
             toastType: 'success'
           };
         }
@@ -88,10 +94,10 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       );
       return {
         id,
-        peekLine: 'Zrobiłem ślizgawkę w łazienkach!',
+        peekLine: `${owner}, zrobiłem ślizgawkę w łazienkach!`,
         title: 'Wielkie szorowanie na brzuchu',
         story:
-          'Gienio wylał sosnowy płyn do podłóg w sanitariatach i urządził sobie tor saneczkowy na brzuchu. Ku zdziwieniu wszystkich kafelki lśnią na 100%, a rozbawieni goście dorzucili napiwki!',
+          `${owner}, nie gniewaj się! Gienio wylał sosnowy płyn do podłóg w sanitariatach i urządził sobie tor saneczkowy na brzuchu. Kafelki lśnią na 100%, a rozbawieni goście dorzucili napiwki!`,
         optALabel: `Pochwal Gienia (100% czystości WC i +${formatMoney(bonus)})`,
         costA: 0,
         rewardA: bonus,
@@ -105,7 +111,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
             }
           });
           return {
-            toast: `Gienio wypolerował łazienki do 100% i zebrał +${formatMoney(bonus)} napiwków!`,
+            toast: `${owner}, Gienio wypolerował łazienki do 100% i zebrał +${formatMoney(bonus)} napiwków!`,
             toastType: 'success'
           };
         }
@@ -120,9 +126,9 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       const campersPerTile = m.freeMeadowCap >= 10 ? 2 : 1;
       return {
         id,
-        peekLine: 'Patrz jak żongluję szyszkami!',
+        peekLine: `${owner}, patrz jak żongluję szyszkami!`,
         title: 'Pokaz akrobacji przy ognisku',
-        story: `Gienio wskoczył na pieniek pośrodku kempingu i żongluje szyszkami przed tłumem turystów. Do słomkowego kapelusza wpadło ${formatMoney(hatTips)}, a filmiki ściągają nowych biwakowiczów!`,
+        story: `Gienio wskoczył na pieniek, pomachał do Ciebie i żongluje szyszkami przed tłumem turystów. Do kapelusza wpadło ${formatMoney(hatTips)}, a filmiki z dopiskiem „Kemping u gospodarza (${owner})” biją rekordy!`,
         optALabel: `Ukłoń się z Gieniem (+0.15 oceny, nowi goście i +${formatMoney(hatTips)})`,
         costA: 0,
         rewardA: hatTips,
@@ -138,7 +144,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
             }
           });
           return {
-            toast: `Pokaz Gienia podbił serca gości: +0.15 oceny i +${formatMoney(hatTips)}!`,
+            toast: `Pokaz Gienia podbił serca gości, ${owner}: +0.15 oceny i +${formatMoney(hatTips)}!`,
             toastType: 'success'
           };
         }
@@ -149,9 +155,9 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       const cash = roundTo((420 + m.parcelPower * 65 + m.extraBuildingLevels * 24) * m.prestigeMult, 25);
       return {
         id,
-        peekLine: 'Naprawiłem to bananem!',
+        peekLine: `${owner}, naprawiłem to bananem!`,
         title: 'Złota rączka Gienio',
-        story: `Gienio przeszedł po polu z wielkim kluczem francuskim, dokręcił luźne skrzynki i znalazł za automatem kopertę z kwotą ${formatMoney(cash)}.`,
+        story: `Gienio zasalutował Ci kluczem francuskim, ${owner}, dokręcił luźne skrzynki na całym polu i przyniósł znalezioną za automatem kopertę z kwotą ${formatMoney(cash)}.`,
         optALabel: `Odbierz przegląd usterek i +${formatMoney(cash)}`,
         costA: 0,
         rewardA: cash,
@@ -165,7 +171,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
             }
           });
           return {
-            toast: `Gienio usunął wszystkie usterki i przyniósł +${formatMoney(cash)}!`,
+            toast: `${owner}, Gienio usunął usterki i przekazał Ci +${formatMoney(cash)}!`,
             toastType: 'success'
           };
         }
@@ -179,9 +185,9 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       );
       return {
         id,
-        peekLine: 'Mam skrzynkę oranżady!',
+        peekLine: `${owner}, mam skrzynkę oranżady!`,
         title: 'Tajemnicza dostawa oranżady',
-        story: `Gienio przytargał z parkingu skrzynki chłodnej oranżady w szklanych butelkach i rozkręcił stoisko dla gości. W puszce utargu uzbierało się ${formatMoney(cash)}!`,
+        story: `Gienio rozstawił pod szyldem z Twoim imieniem (${owner}) skrzynki chłodnej oranżady w szklanych butelkach. W puszce utargu uzbierało się już ${formatMoney(cash)}!`,
         optALabel: `Wpisz utarg do kasy (+${formatMoney(cash)})`,
         costA: 0,
         rewardA: cash,
@@ -191,7 +197,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.todayFinance.bar += cash;
           s.stats.totalRevenue += cash;
           return {
-            toast: `Stoisko Gienia z oranżadą zarobiło +${formatMoney(cash)}!`,
+            toast: `Stoisko Gienia zarobiło dla Ciebie +${formatMoney(cash)}, ${owner}!`,
             toastType: 'success'
           };
         }
@@ -202,9 +208,9 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       const cash = roundTo((850 + m.parcelPower * 110 + m.extraBuildingLevels * 30) * m.prestigeMult, 50);
       return {
         id,
-        peekLine: 'Ktoś zgubił nerkę przy pomoście!',
+        peekLine: `${owner}, ktoś zgubił nerkę przy wodzie!`,
         title: 'Uczciwy znalazca Gienio',
-        story: `Gienio wyłowił przy brzegu saszetkę zapominalskiego właściciela kampera i założył ją na głowę jak czapkę. Wdzięczny turysta od razu wypłacił ${formatMoney(cash)} znaleźnego!`,
+        story: `Gienio wyłowił przy brzegu saszetkę właściciela kampera i przybiegł z nią prosto do Ciebie. Wdzięczny turysta uścisnął Ci dłoń, ${owner}, i wypłacił ${formatMoney(cash)} znaleźnego!`,
         optALabel: `Przyjmij znaleźne (+${formatMoney(cash)}) i podrap Gienia za uchem`,
         costA: 0,
         rewardA: cash,
@@ -213,7 +219,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.money += cash;
           s.stats.totalRevenue += cash;
           return {
-            toast: `Znaleźne za uczciwość Gienia: +${formatMoney(cash)}!`,
+            toast: `Znaleźne trafiło na Twoje konto, ${owner}: +${formatMoney(cash)}!`,
             toastType: 'success'
           };
         }
@@ -229,10 +235,10 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       const tips = roundTo((280 + recLvl * 90 + m.parcelPower * 32) * m.prestigeMult, 25);
       return {
         id,
-        peekLine: 'Ja dzisiaj melduję gości!',
+        peekLine: `Hej ${owner}, ja dziś melduję gości!`,
         title: 'Gienio przejął okienko Recepcji',
         story:
-          'Gienio założył okulary przeciwsłoneczne do góry nogami, wystrugał pieczątkę z ziemniaka i podbija nią karty meldunkowe zachwyconych rodzin.',
+          `Gienio założył Twoje zapasowe okulary przeciwsłoneczne do góry nogami, ${owner}, wystrugał pieczątkę z ziemniaka i podbija nią karty meldunkowe zachwyconych rodzin.`,
         optALabel: `Kup kiść bananów premii (-${formatMoney(bananaCost)}, +0.12 oceny i +${formatMoney(reward)})`,
         optBLabel: `Zabierz pieczątkę ze śmiechem (+${formatMoney(tips)} z napiwków)`,
         costA: bananaCost,
@@ -244,7 +250,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.stats.totalRevenue += reward;
           s.rating = Math.min(5.0, Number((s.rating + 0.12).toFixed(2)));
           return {
-            toast: `Kierownik Gienio zachwycił gości: +0.12 oceny i +${formatMoney(reward - paid)} netto!`,
+            toast: `Zastępca kierownika spisał się na medal, ${owner}: +0.12 oceny i +${formatMoney(reward - paid)}!`,
             toastType: 'success'
           };
         },
@@ -252,7 +258,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.money += tips;
           s.stats.totalRevenue += tips;
           return {
-            toast: `Turyści nagrodzili występ Gienia w recepcji: +${formatMoney(tips)}!`,
+            toast: `Turyści nagrodzili występ Gienia w recepcji, ${owner}: +${formatMoney(tips)}!`,
             toastType: 'info'
           };
         }
@@ -265,10 +271,10 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       const cashB = roundTo((300 + m.extraBuildingLevels * 28) * m.prestigeMult, 25);
       return {
         id,
-        peekLine: 'Poprawiłem nasz szyld przy drodze!',
+        peekLine: `${owner}, poprawiłem szyld przy drodze!`,
         title: 'Nowa reklama przy szlabanie',
         story:
-          'Gienio dopisał kolorową kredą na tablicy wjazdowej hasło: TU MIESZKA PRZYSTOJNY ORANGUTAN. Pod bramą zatrzymały się ciekawskie ekipy z namiotami!',
+          `Gienio dopisał kredą na tablicy wjazdowej: TU RZĄDZI ${owner} I PRZYSTOJNY ORANGUTAN! Pod bramą od razu ustawiły się ekipy z namiotami.`,
         optALabel: `Wpuść ciekawskich na łąkę (+${teams} ekipy i +${formatMoney(cashA)})`,
         optBLabel: `Sesja zdjęciowa przy bramie (+0.14 oceny i +${formatMoney(cashB)})`,
         costA: 0,
@@ -289,7 +295,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
             }
           });
           return {
-            toast: `Reklama Gienia zadziałała: +${formatMoney(cashA)} i nowi goście na łące!`,
+            toast: `Reklama z Twoim imieniem zadziałała, ${owner}: +${formatMoney(cashA)}!`,
             toastType: 'success'
           };
         },
@@ -298,7 +304,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.stats.totalRevenue += cashB;
           s.rating = Math.min(5.0, Number((s.rating + 0.14).toFixed(2)));
           return {
-            toast: `Sesja zdjęciowa z Gieniem przy szlabanie: +0.14 oceny i +${formatMoney(cashB)}!`,
+            toast: `Wspólna sesja zdjęciowa z Gieniem, ${owner}: +0.14 oceny i +${formatMoney(cashB)}!`,
             toastType: 'success'
           };
         }
@@ -316,10 +322,10 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
       );
       return {
         id,
-        peekLine: 'Schowałem głośnik w żywopłocie!',
+        peekLine: `${owner}, chodź potańczyć!`,
         title: 'Dyskoteka w krzakach',
         story:
-          'Z żywopłotu między parcelami nagle popłynęły letnie przeboje, a Gienio wyskoczył w słomkowym kapeluszu i dyryguje patykiem przed kamperami.',
+          `Z żywopłotu popłynęły letnie przeboje, a Gienio w słomkowym kapeluszu woła Cię na środek alejki, ${owner}, dyrygując patykiem przed kamperami!`,
         optALabel: `Rozkręć wieczorną potańcówkę (+${formatMoney(cashA)} utargu)`,
         optBLabel: `Konkurs tańca dla rodzin (+0.12 oceny i +${formatMoney(cashB)})`,
         costA: 0,
@@ -330,7 +336,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.todayFinance.bar += cashA;
           s.stats.totalRevenue += cashA;
           return {
-            toast: `Potańcówka u DJ Gienia przyniosła +${formatMoney(cashA)}!`,
+            toast: `Potańcówka u DJ Gienia przyniosła Ci +${formatMoney(cashA)}, ${owner}!`,
             toastType: 'success'
           };
         },
@@ -339,7 +345,7 @@ export function resolveGienioPrank(id: GienioPrankId, state: GameState): GienioP
           s.stats.totalRevenue += cashB;
           s.rating = Math.min(5.0, Number((s.rating + 0.12).toFixed(2)));
           return {
-            toast: `Rodzinne wygłupy z Gieniem: +0.12 oceny i +${formatMoney(cashB)}!`,
+            toast: `Rodzinna zabawa udała się wyśmienicie, ${owner}: +0.12 oceny i +${formatMoney(cashB)}!`,
             toastType: 'success'
           };
         }

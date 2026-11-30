@@ -44,31 +44,29 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     await import('../src/main');
   });
 
-  it('validates wrong PIN, clear/backspace, and unlocks on 2137', () => {
-    const lockScreen = document.getElementById('pin-lock-screen')!;
-    expect(lockScreen.hidden).toBe(false);
+  it('validates owner name welcome form and personalizes HUD, Office, and Gienio messages', () => {
+    const welcomeScreen = document.getElementById('welcome-screen')!;
+    const form = document.getElementById('owner-welcome-form') as HTMLFormElement;
+    const input = document.getElementById('owner-name-input') as HTMLInputElement;
+    expect(welcomeScreen.hidden).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('false');
 
-    // Wrong PIN 1111
-    const btn1 = document.querySelector<HTMLButtonElement>('[data-pin-digit="1"]')!;
-    btn1.click();
-    btn1.click();
-    btn1.click();
-    btn1.click();
-    expect(document.getElementById('pin-error')!.textContent).toContain('Nieprawidłowy kod PIN');
+    // Too-short submission sets aria-invalid="true" and links owner-name-error in aria-describedby
+    input.value = ' ';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(welcomeScreen.hidden).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toContain('owner-name-error');
 
-    // Clear & Backspace
-    document.querySelector<HTMLButtonElement>('[data-pin-action="clear"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-pin-digit="2"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-pin-digit="9"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-pin-action="backspace"]')!.click();
+    // Typing valid name clears error state and submitting opens the campground
+    input.value = 'Łukasz';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(input.getAttribute('aria-invalid')).toBe('false');
 
-    // Remaining digits 1, 3, 7 -> unlocks
-    document.querySelector<HTMLButtonElement>('[data-pin-digit="1"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-pin-digit="3"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-pin-digit="7"]')!.click();
-
-    expect(lockScreen.hidden).toBe(true);
-    expect(window.getComputedStyle(lockScreen).display).toBe('none');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(welcomeScreen.hidden).toBe(true);
+    expect(window.getComputedStyle(welcomeScreen).display).toBe('none');
+    expect(document.getElementById('hud-owner-badge')!.textContent).toContain('Gospodarz: Łukasz');
     expect(window.getComputedStyle(document.getElementById('panel-map')!).display).toBe('flex');
     expect(window.getComputedStyle(document.getElementById('panel-bookings')!).display).toBe('none');
     expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
@@ -231,12 +229,13 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.querySelector<HTMLButtonElement>('[data-action="confirm-reset"]')!.click();
     expect(document.getElementById('hud-day')!.textContent).toContain('Dzień 1');
 
-    // Summon Gienio via banana button on Map panel, verify Gienio modal & reward redemption
+    // Summon Gienio via banana button on Map panel, verify personalized Gienio modal & reward redemption
     const summonBtn = document.querySelector<HTMLButtonElement>('[data-action="summon-gienio"]')!;
     expect(summonBtn.disabled).toBe(false);
     summonBtn.click();
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.querySelector('img.gienio-modal-img')).not.toBeNull();
+    expect(modal.textContent).toContain('Łukasz');
 
     document.querySelector<HTMLButtonElement>('[data-action="gienio-choice"][data-choice="A"]')!.click();
     expect(modal.hasAttribute('open')).toBe(false);

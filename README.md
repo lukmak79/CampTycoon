@@ -6,7 +6,7 @@ Ilustrowana gra ekonomiczna o prowadzeniu pola kempingowego, napisana w TypeScri
 Każdy push na gałąź `main` automatycznie uruchamia testy, buduje paczkę produkcyjną i publikuje grę pod adresem:
 https://lukmak79.github.io/CampTycoon/
 
-Domyślny kod PIN bramy wejściowej: `2137`.
+Przy pierwszym uruchomieniu gra wita właściciela ekranem podania imienia, dzięki czemu goście, maskotka Gienio i raporty zwracają się do gracza bezpośrednio po imieniu.
 
 ## Struktura projektu
 - `src/config/`: definicje 5 lokalizacji i biomów wizualnych, 9 typów obiektów (poziomy Lvl 1 do 3), kadry, promocji, 30 wyzwań oraz zdarzeń losowych.

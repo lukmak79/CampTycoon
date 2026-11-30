@@ -4,9 +4,7 @@ import { playSound } from './audio/sound';
 import { BUILDINGS } from './config/buildings';
 import {
   DAY_DURATION_SEC,
-  PIN_SESSION_KEY,
-  PULSE_INTERVAL_SEC,
-  REQUIRED_PIN
+  PULSE_INTERVAL_SEC
 } from './config/constants';
 import type { RandomEventDef } from './config/eventsAndReviews';
 import {
@@ -28,11 +26,13 @@ import {
   getDemolishRefund,
   getDynamicBuildCost,
   getNextLocation,
+  getOwnerAddress,
   getReceptionLevel,
   getRepairCost,
   getSanitaryCleanCost,
   getTreeClearCost,
-  getUpgradeCost
+  getUpgradeCost,
+  sanitizeOwnerName
 } from './engine/economy';
 import {
   checkMissions,
@@ -99,9 +99,7 @@ let gameSpeed = 1;
 let lastFrameTime = performance.now();
 let tickAccumulator = 0;
 
-let pinInput = '';
 let isUnlocked = false;
-let pinResetTimer: number | null = null;
 let activeEvent: RandomEventDef | null = null;
 let speedBeforeEvent = 1;
 
@@ -161,7 +159,10 @@ function spawnGienioVisit(openImmediately = false): void {
     renderActiveTabPanel(state, currentTab, getMapExtraState());
   }
   if (typeof window !== 'undefined' && window.innerWidth < 960 && currentTab !== 'map') {
-    showToast('Gienio zagląda na kemping! Zajrzyj na Mapę, ma coś dla Ciebie!', 'info');
+    showToast(
+      `${getOwnerAddress(state)}, Gienio zagląda na kemping! Zajrzyj na Mapę!`,
+      'info'
+    );
   }
 }
 
@@ -296,7 +297,7 @@ function handleTileActivation(index: number): void {
   }
 }
 
-/* ================= PIN LOCK CONTROLLER ================= */
+/* ================= OWNER WELCOME SCREEN CONTROLLER ================= */
 
 function setAppShellInert(inert: boolean): void {
   const shell = document.getElementById('app-shell') as HTMLElement | null;
@@ -304,144 +305,139 @@ function setAppShellInert(inert: boolean): void {
   shell.inert = inert;
 }
 
-function updatePinDots(isError = false): void {
-  if (typeof document === 'undefined') return;
-  const dotsWrap = document.getElementById('pin-dots');
-  const dots = document.querySelectorAll<HTMLElement>('#pin-dots .pin-dot');
-  if (dotsWrap) {
-    dotsWrap.setAttribute(
-      'aria-label',
-      isError
-        ? 'Błędny kod PIN'
-        : `Wprowadzono ${pinInput.length} z 4 cyfr kodu PIN`
-    );
+function linkInputError(input: HTMLInputElement, shown: boolean): void {
+  const errorId = input.dataset.error;
+  if (!errorId) return;
+  const ids = (input.getAttribute('aria-describedby') || '')
+    .split(/\s+/)
+    .filter((id) => id && id !== errorId);
+  if (shown) ids.push(errorId);
+  if (ids.length > 0) {
+    input.setAttribute('aria-describedby', ids.join(' '));
+  } else {
+    input.removeAttribute('aria-describedby');
   }
-  dots.forEach((dot, idx) => {
-    dot.dataset.filled = idx < pinInput.length ? 'true' : 'false';
-    dot.dataset.error = isError ? 'true' : 'false';
-  });
 }
 
-function unlockPinScreen(silent = false): void {
-  isUnlocked = true;
-  if (pinResetTimer !== null) {
-    window.clearTimeout(pinResetTimer);
-    pinResetTimer = null;
+function validateOwnerInput(input: HTMLInputElement, showErrorState: boolean): string | null {
+  const cleaned = sanitizeOwnerName(input.value);
+  const valid = cleaned.length >= 2;
+  input.setCustomValidity(
+    valid ? '' : 'Podaj swoje imię (co najmniej 2 znaki).'
+  );
+
+  if (showErrorState) {
+    input.classList.toggle('user-invalid-fallback', !valid);
+    input.classList.toggle('user-valid-fallback', valid);
+    input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    linkInputError(input, !valid);
+  } else if (valid) {
+    input.classList.remove('user-invalid-fallback');
+    input.classList.add('user-valid-fallback');
+    input.setAttribute('aria-invalid', 'false');
+    linkInputError(input, false);
   }
+
+  return valid ? cleaned : null;
+}
+
+function unlockWelcomeScreen(silent = false): void {
+  isUnlocked = true;
   if (!silent) {
     playSound('cash', state.soundEnabled);
   }
-  try {
-    sessionStorage.setItem(PIN_SESSION_KEY, '1');
-  } catch {
-    // Ignore storage block
-  }
-  const lockScreen = document.getElementById('pin-lock-screen');
-  if (lockScreen) lockScreen.hidden = true;
+  const welcomeScreen = document.getElementById('welcome-screen');
+  if (welcomeScreen) welcomeScreen.hidden = true;
   setAppShellInert(false);
+  refreshAllUI();
   lastFrameTime = performance.now();
   enqueueTrafficEvents(
     [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
     isMotionAllowed()
   );
+  if (!silent) {
+    showToast(
+      `Witaj na swoim kempingu, ${getOwnerAddress(state)}! Pierwsi goście już wjeżdżają za szlaban!`,
+      'success'
+    );
+  }
 }
 
-function lockPinScreen(): void {
+function openWelcomeScreen(prefill = ''): void {
   isUnlocked = false;
-  pinInput = '';
-  try {
-    sessionStorage.removeItem(PIN_SESSION_KEY);
-  } catch {
-    // Ignore storage block
-  }
   closeModalDialog();
-  const errEl = document.getElementById('pin-error');
-  if (errEl) errEl.textContent = '';
-  updatePinDots(false);
-  const lockScreen = document.getElementById('pin-lock-screen');
-  if (lockScreen) lockScreen.hidden = false;
+  const welcomeScreen = document.getElementById('welcome-screen');
+  const input = document.getElementById('owner-name-input') as HTMLInputElement | null;
+  if (input) {
+    input.value = prefill;
+    input.setCustomValidity('');
+    input.classList.remove('user-invalid-fallback', 'user-valid-fallback');
+    input.setAttribute('aria-invalid', 'false');
+    linkInputError(input, false);
+  }
+  if (welcomeScreen) welcomeScreen.hidden = false;
   setAppShellInert(true);
-  const firstKey = document.querySelector<HTMLButtonElement>('#pin-lock-screen .pin-key');
-  firstKey?.focus();
+  input?.focus();
 }
 
-function initPinLock(): void {
-  try {
-    if (sessionStorage.getItem(PIN_SESSION_KEY) === '1') {
-      unlockPinScreen(true);
-      return;
-    }
-  } catch {
-    // Ignore storage block
+function initWelcomeScreen(): void {
+  const existingName = sanitizeOwnerName(state.ownerName);
+  if (existingName.length >= 2) {
+    state.ownerName = existingName;
+    unlockWelcomeScreen(true);
+    return;
   }
-  isUnlocked = false;
-  pinInput = '';
-  updatePinDots(false);
-  const lockScreen = document.getElementById('pin-lock-screen');
-  if (lockScreen) lockScreen.hidden = false;
-  setAppShellInert(true);
-}
-
-function pressPinDigit(digit: string): void {
-  if (isUnlocked || pinInput.length >= 4) return;
-  playSound('click', state.soundEnabled);
-  pinInput += digit;
-  const errEl = document.getElementById('pin-error');
-  if (errEl) errEl.textContent = '';
-  updatePinDots(false);
-
-  if (pinInput.length === 4) {
-    if (pinInput === REQUIRED_PIN) {
-      unlockPinScreen(false);
-    } else {
-      playSound('error', state.soundEnabled);
-      updatePinDots(true);
-      if (errEl) errEl.textContent = 'Nieprawidłowy kod PIN. Spróbuj ponownie.';
-      const dotsWrap = document.getElementById('pin-dots');
-      if (dotsWrap) {
-        dotsWrap.classList.remove('pin-shake');
-        void dotsWrap.offsetWidth;
-        dotsWrap.classList.add('pin-shake');
-      }
-      if (pinResetTimer !== null) window.clearTimeout(pinResetTimer);
-      pinResetTimer = window.setTimeout(() => {
-        pinResetTimer = null;
-        if (!isUnlocked) {
-          pinInput = '';
-          updatePinDots(false);
-        }
-      }, 450);
-    }
-  }
+  openWelcomeScreen('');
 }
 
 /* ================= EVENT DELEGATION ================= */
 
 function bindEvents(): void {
+  // Welcome screen form validation (validate on blur/submit, clear error on input)
+  const welcomeForm = document.getElementById('owner-welcome-form') as HTMLFormElement | null;
+  const ownerInput = document.getElementById('owner-name-input') as HTMLInputElement | null;
+  let ownerFieldTouched = false;
+
+  ownerInput?.addEventListener('input', () => {
+    ownerFieldTouched = true;
+    ownerInput.setCustomValidity('');
+    if (ownerInput.getAttribute('aria-invalid') === 'true') {
+      validateOwnerInput(ownerInput, true);
+    }
+  });
+
+  ownerInput?.addEventListener('blur', () => {
+    if (ownerFieldTouched) {
+      validateOwnerInput(ownerInput, true);
+    }
+  });
+
+  welcomeForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!ownerInput) return;
+    ownerFieldTouched = true;
+    const validName = validateOwnerInput(ownerInput, true);
+    if (!validName) {
+      playSound('error', state.soundEnabled);
+      ownerInput.focus();
+      return;
+    }
+
+    state.ownerName = validName;
+    if (state.day === 1 && state.reviews.length === 1 && state.reviews[0].author.includes('#101')) {
+      const loc = getCurrentLocation(state);
+      state.reviews[0].text = `Dobry punkt wypadowy ${loc.biome.placePhrase}! Gospodarz (${validName}) przywitał nas bardzo serdecznie.`;
+    }
+    saveGameToStorage(state);
+    unlockWelcomeScreen(false);
+  });
+
   // Click delegation across entire document
   document.addEventListener('click', (e) => {
     const target = e.target as HTMLElement | null;
     if (!target) return;
 
-    // 1. PIN Keypad
-    const pinDigitBtn = target.closest<HTMLButtonElement>('[data-pin-digit]');
-    if (pinDigitBtn && pinDigitBtn.dataset.pinDigit) {
-      pressPinDigit(pinDigitBtn.dataset.pinDigit);
-      return;
-    }
-    const pinActionBtn = target.closest<HTMLButtonElement>('[data-pin-action]');
-    if (pinActionBtn) {
-      const act = pinActionBtn.dataset.pinAction;
-      playSound('click', state.soundEnabled);
-      if (act === 'clear') pinInput = '';
-      if (act === 'backspace') pinInput = pinInput.slice(0, -1);
-      const errEl = document.getElementById('pin-error');
-      if (errEl) errEl.textContent = '';
-      updatePinDots(false);
-      return;
-    }
-
-    // 2. Map Tile Click
+    // 1. Map Tile Click
     const tileHit = target.closest<SVGRectElement>('.map-tile-hit');
     if (tileHit && tileHit.dataset.tileIndex !== undefined) {
       handleTileActivation(Number(tileHit.dataset.tileIndex));
@@ -798,6 +794,7 @@ function bindEvents(): void {
           totalRevenue: state.stats.totalRevenue || 0
         });
         state = createInitialState({
+          ownerName: state.ownerName,
           worldLevel: next.level,
           careerHistory: history,
           soundEnabled: state.soundEnabled,
@@ -817,7 +814,7 @@ function bindEvents(): void {
           isMotionAllowed()
         );
         showToast(
-          `Otwarto nową lokalizację: ${next.name}! Bonus prestiżu +${(next.level - 1) * 12}%`,
+          `Gratulacje, ${getOwnerAddress(state)}! Otwarto nową lokalizację: ${next.name} (prestiż +${(next.level - 1) * 12}%)`,
           'success'
         );
         break;
@@ -881,9 +878,9 @@ function bindEvents(): void {
         break;
       }
 
-      case 'lock-pin':
+      case 'change-owner-name':
         playSound('click', state.soundEnabled);
-        lockPinScreen();
+        openWelcomeScreen(state.ownerName);
         break;
 
       case 'prompt-reset':
@@ -893,6 +890,7 @@ function bindEvents(): void {
 
       case 'confirm-reset': {
         state = resetGameInStorage({
+          ownerName: state.ownerName,
           soundEnabled: state.soundEnabled,
           motionEnabled: state.motionEnabled,
           theme: state.theme
@@ -913,7 +911,7 @@ function bindEvents(): void {
           [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
           isMotionAllowed()
         );
-        showToast('Rozpoczęto nową grę od Dnia 1!', 'info');
+        showToast(`Powodzenia od Dnia 1, ${getOwnerAddress(state)}!`, 'info');
         break;
       }
 
@@ -1034,20 +1032,9 @@ function bindEvents(): void {
     }
   });
 
-  // Keyboard support: PIN entry, Tablist Arrow navigation, SVG map tile Enter/Space, Escape build cancel
+  // Keyboard support: Tablist Arrow navigation, SVG map tile Enter/Space, Escape build cancel
   document.addEventListener('keydown', (e) => {
-    if (!isUnlocked) {
-      if (e.key >= '0' && e.key <= '9') {
-        pressPinDigit(e.key);
-      } else if (e.key === 'Backspace') {
-        pinInput = pinInput.slice(0, -1);
-        updatePinDots(false);
-      } else if (e.key === 'Escape') {
-        pinInput = '';
-        updatePinDots(false);
-      }
-      return;
-    }
+    if (e.isComposing || !isUnlocked) return;
 
     // Escape cancels build mode when no modal is open
     const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
@@ -1256,7 +1243,7 @@ function bootstrap(): void {
   initModalLightDismissFallback();
   bindEvents();
   refreshAllUI();
-  initPinLock();
+  initWelcomeScreen();
 
   // When rotating a tablet from landscape split-view (>=960px) to portrait (<960px),
   // automatically show the Map tab so the campground map never disappears behind an open panel.

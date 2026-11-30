@@ -213,6 +213,7 @@ export interface ActiveMarketing {
 
 export interface GameState {
   version: number;
+  ownerName: string;
   worldLevel: number;
   careerHistory: CareerRecord[];
   money: number;

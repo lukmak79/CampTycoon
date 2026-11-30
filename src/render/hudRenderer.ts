@@ -7,7 +7,8 @@ import {
   formatMoney,
   getCurrentLocation,
   getDynamicBuildCost,
-  getFreeZoneCapacity
+  getFreeZoneCapacity,
+  sanitizeOwnerName
 } from '../engine/economy';
 import type { ToastNotice } from '../engine/simulation';
 import type { BuildingType, GameState, TabId } from '../engine/types';
@@ -20,6 +21,18 @@ export function updateHUD(
   currentTab: TabId
 ): void {
   const loc = getCurrentLocation(state);
+
+  const ownerBadge = document.getElementById('hud-owner-badge');
+  if (ownerBadge) {
+    const cleanOwner = sanitizeOwnerName(state.ownerName);
+    if (cleanOwner) {
+      ownerBadge.textContent = `Gospodarz: ${cleanOwner}`;
+      ownerBadge.hidden = false;
+    } else {
+      ownerBadge.textContent = '';
+      ownerBadge.hidden = true;
+    }
+  }
 
   const moneyEl = document.getElementById('hud-money');
   if (moneyEl) {

@@ -19,6 +19,33 @@ export function formatMoney(amount: number): string {
   return `${Math.round(amount).toLocaleString('pl-PL')} zł`;
 }
 
+export function sanitizeOwnerName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[<>"'&`]/g, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
+}
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function getOwnerAddress(
+  state: Pick<GameState, 'ownerName'>,
+  fallback = 'Szefie'
+): string {
+  const clean = sanitizeOwnerName(state.ownerName);
+  return escapeHtml(clean || fallback);
+}
+
 export function getCurrentLocation(state: Pick<GameState, 'worldLevel'>): LocationDef {
   const idx = Math.min(LOCATIONS.length - 1, Math.max(0, (state.worldLevel || 1) - 1));
   return LOCATIONS[idx];

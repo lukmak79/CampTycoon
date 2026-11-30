@@ -7,6 +7,7 @@ import {
   SAVE_VERSION
 } from '../config/constants';
 import { LOCATIONS } from '../config/locations';
+import { sanitizeOwnerName } from './economy';
 import type {
   CareerRecord,
   FinanceDay,
@@ -33,6 +34,7 @@ export function createEmptyFinanceDay(day?: number): FinanceDay {
 }
 
 export interface InitialStateOptions {
+  ownerName?: string;
   worldLevel?: number;
   careerHistory?: CareerRecord[];
   soundEnabled?: boolean;
@@ -105,6 +107,7 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
 
   return {
     version: SAVE_VERSION,
+    ownerName: sanitizeOwnerName(opts.ownerName ?? ''),
     worldLevel,
     careerHistory: opts.careerHistory ? [...opts.careerHistory] : [],
     money: loc.startMoney,
@@ -281,6 +284,7 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
     ...base,
     ...raw,
     version: SAVE_VERSION,
+    ownerName: sanitizeOwnerName(raw.ownerName),
     worldLevel: typeof raw.worldLevel === 'number' ? raw.worldLevel : 1,
     careerHistory: Array.isArray(raw.careerHistory) ? raw.careerHistory : [],
     money: rawMoney + rebalanceTopUp,
@@ -386,7 +390,9 @@ export function loadGameFromStorage(
  * is never overwritten by an old v2-v5 save upon reload.
  */
 export function resetGameInStorage(
-  preservePrefs?: Pick<GameState, 'soundEnabled' | 'motionEnabled' | 'theme'>,
+  preservePrefs?: Pick<GameState, 'soundEnabled' | 'motionEnabled' | 'theme'> & {
+    ownerName?: string;
+  },
   storage: Storage = localStorage
 ): GameState {
   try {
@@ -399,6 +405,7 @@ export function resetGameInStorage(
   }
 
   const fresh = createInitialState({
+    ownerName: preservePrefs?.ownerName,
     soundEnabled: preservePrefs?.soundEnabled,
     motionEnabled: preservePrefs?.motionEnabled,
     theme: preservePrefs?.theme

@@ -6,6 +6,7 @@ import {
   formatMoney,
   getCurrentLocation,
   getFreeZoneCapacity,
+  getOwnerAddress,
   getPrestigeRevenueMult
 } from '../engine/economy';
 import type { GameState, ReviewItem } from '../engine/types';
@@ -134,6 +135,7 @@ export function getCampEventMetrics(state: GameState): CampEventMetrics {
 
 export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomEventDef {
   const m = getCampEventMetrics(state);
+  const owner = getOwnerAddress(state);
 
   switch (id) {
     case 'camper_rally': {
@@ -143,7 +145,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
       return {
         id,
         title: 'Zlot Klubu Karawaningowego',
-        desc: `Klub karawaningowy (${crews} załóg) pyta o zgodę na jednodniowy postój integracyjny. Wpłacą ${formatMoney(payout)} z góry zależnie od pojemności strefy parceli, ale sanitariaty mocniej się zabrudzą.`,
+        desc: `${owner}, klub karawaningowy (${crews} załóg) pyta Cię o zgodę na jednodniowy postój integracyjny. Wpłacą ${formatMoney(payout)} z góry zależnie od pojemności strefy parceli, ale sanitariaty mocniej się zabrudzą.`,
         optALabel: `Przyjmij zlot (+${formatMoney(payout)}, -${dirtPenalty}% czystości WC)`,
         optBLabel: 'Odmów, zachowaj ciszę na polu',
         costA: 0,
@@ -157,13 +159,13 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
             }
           });
           return {
-            toast: `Zlot (${crews} załóg) rozliczony: +${formatMoney(payout)} na koncie.`,
+            toast: `Zlot (${crews} załóg) rozliczony, ${owner}: +${formatMoney(payout)} na koncie.`,
             toastType: 'success',
             sound: 'cash'
           };
         },
         applyB: () => ({
-          toast: 'Odmówiono zlotu, na kempingu panuje spokój.',
+          toast: `Decyzją gospodarza (${owner}) na polu panuje dziś błoga cisza.`,
           toastType: 'info',
           sound: 'click'
         })
@@ -186,8 +188,8 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
         title: 'Wizyta Inspektora Katalogu Kempingów',
         desc:
           highRatingGrant > 0
-            ? `Wizytator ogólnopolskiego katalogu ocenia rozbudowany ośrodek. Pokaz infrastruktury kosztuje ${formatMoney(cost)}, utrzyma topową notę (+${ratingGain} oceny) i zapewni premię promocyjną ${formatMoney(highRatingGrant)}.`
-            : `Wizytator przewodnika ocenia infrastrukturę pola. Możesz przygotować pokaz obiektów i poczęstunek za ${formatMoney(cost)}, co podniesie ocenę o ${ratingGain}.`,
+            ? `${owner}, wizytator ogólnopolskiego katalogu chce osobiście porozmawiać z właścicielem. Pokaz infrastruktury kosztuje ${formatMoney(cost)}, utrzyma topową notę (+${ratingGain} oceny) i zapewni premię promocyjną ${formatMoney(highRatingGrant)}.`
+            : `${owner}, wizytator przewodnika ocenia Twoje pole. Możesz przygotować pokaz obiektów i poczęstunek za ${formatMoney(cost)}, co podniesie ocenę o ${ratingGain}.`,
         optALabel: `Zorganizuj prezentację (-${formatMoney(cost)}, +${ratingGain} oceny${bonusLabel})`,
         optBLabel: 'Pozwól na standardowy obchód',
         costA: cost,
@@ -206,13 +208,13 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
             s.money += highRatingGrant;
             s.stats.totalRevenue += highRatingGrant;
             return {
-              toast: `Wyróżnienie w katalogu: ocena +${ratingGain} oraz premia +${formatMoney(highRatingGrant)}!`,
+              toast: `Brawo, ${owner}! Wyróżnienie w katalogu: ocena +${ratingGain} i premia +${formatMoney(highRatingGrant)}!`,
               toastType: 'success',
               sound: 'cash'
             };
           }
           return {
-            toast: `Pozytywna nota w katalogu: ocena +${ratingGain}!`,
+            toast: `Inspektor pochwalił Twoje zarządzanie, ${owner}: ocena +${ratingGain}!`,
             toastType: 'success',
             sound: 'cash'
           };
@@ -411,8 +413,8 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
 
       const desc =
         gastroProfit > 0
-          ? `Zespół podróżujący kamperem proponuje wieczorny koncert przy ognisku dla ${Math.max(4, m.activeGuests)} gości. Drewno i honorarium to ${formatMoney(cost)}, a Twoja strefa gastro wygeneruje ${formatMoney(gastroProfit)} utargu.`
-          : `Muzyk podróżujący kamperem proponuje kameralny występ przy ognisku za ${formatMoney(cost)}. Podniesie ocenę pola o 0.1 (zbuduj Bar, Restaurację lub Sklep, aby zarabiać na wieczornych imprezach!).`;
+          ? `${owner}, zespół podróżujący kamperem proponuje wieczorny koncert przy ognisku dla ${Math.max(4, m.activeGuests)} gości. Drewno i honorarium to ${formatMoney(cost)}, a Twoja strefa gastro wygeneruje ${formatMoney(gastroProfit)} utargu.`
+          : `${owner}, muzyk podróżujący kamperem proponuje występ przy ognisku za ${formatMoney(cost)}. Podniesie ocenę pola o 0.1 (zbuduj Bar, Restaurację lub Sklep, aby zarabiać na wieczornych imprezach!).`;
 
       const optALabel =
         gastroProfit > 0
@@ -443,13 +445,13 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
             s.stats.totalRevenue += gastroProfit;
             const net = gastroProfit - cost;
             return {
-              toast: `Udane ognisko! Strefa gastro przyniosła +${formatMoney(gastroProfit)} (na czysto +${formatMoney(net)}).`,
+              toast: `Świetna decyzja, ${owner}! Ognisko dało +${formatMoney(gastroProfit)} z gastro (na czysto +${formatMoney(net)}).`,
               toastType: 'success',
               sound: 'cash'
             };
           }
           return {
-            toast: 'Goście chwalą klimat ogniska (+0.1 oceny). Zbuduj Bar, by zarabiać na imprezach!',
+            toast: `Goście dziękują Ci za klimat ogniska, ${owner} (+0.1 oceny)!`,
             toastType: 'info',
             sound: 'click'
           };
@@ -481,30 +483,30 @@ export function createSimulatedReview(
   maxPriceRatio: number
 ): ReviewItem {
   const loc = LOCATIONS[Math.min(LOCATIONS.length - 1, Math.max(0, state.worldLevel - 1))];
+  const owner = getOwnerAddress(state, 'Gospodarz');
   let text = '';
   let stars = 5;
 
   if (maxPriceRatio > 1.45 || avgPriceRatio > 1.25) {
-    text = `Stawki w „${loc.name}” są mocno zawyżone względem standardu. Następnym razem wybierzemy tańsze pole.`;
+    text = `${owner} prowadzi ładne pole w „${loc.name}”, ale obecne stawki są mocno zawyżone względem standardu.`;
     stars = 2;
   } else if (brokenCount > 0) {
-    text =
-      'Na naszej parceli wybiło zasilanie i nikt tego na czas nie naprawił. Szkoda, bo okolica piękna.';
+    text = `Na naszej parceli wybiło zasilanie. Szkoda, bo okolica piękna, liczymy że ${owner} szybko wyśle serwis.`;
     stars = 2;
   } else if (avgClean < 40) {
-    text = 'Sanitariaty wymagają pilnego sprzątania! Kolejki i brak porządku psują pobyt.';
+    text = `Sanitariaty wymagają pilnego sprzątania! ${owner}, przydałby się dodatkowy personel sprzątający.`;
     stars = 2;
   } else if (!hasGastro && state.day > 4) {
-    text = 'Spokojne miejsce nad wodą, ale wieczorem brakuje choćby małego baru lub bistro.';
+    text = `Sympatyczne przyjęcie u gospodarza (${owner}), ale wieczorem brakuje choćby małego baru lub bistro.`;
     stars = 4;
   } else if (avgPriceRatio < 0.85 && avgClean > 75) {
-    text = 'Świetny stosunek jakości do ceny, czyste łazienki i bardzo sprawny meldunek!';
+    text = `Świetny stosunek jakości do ceny! Widać, że ${owner} dba o gości, czyste łazienki i bardzo sprawny meldunek.`;
     stars = 5;
   } else if (avgClean > 82 && hasGastro) {
-    text = `Wzorowy kemping w regionie ${loc.name}! Lśniące sanitariaty, pyszne jedzenie i przemiła obsługa.`;
+    text = `Wzorowy kemping w regionie ${loc.name}! Wielkie brawa dla właściciela (${owner}) za lśniące sanitariaty i pyszne jedzenie.`;
     stars = 5;
   } else {
-    text = 'Udany postój, parcele dobrze przygotowane i spokojna atmosfera w nocy.';
+    text = `Udany postój, ${owner} dobrze zorganizował parcele i dba o spokojną atmosferę w nocy.`;
     stars = 4;
   }
 
