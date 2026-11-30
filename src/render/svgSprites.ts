@@ -169,6 +169,8 @@ export interface BuildingSpriteExtra {
   parcelCode?: string;
   activeBooking?: ActiveBooking;
   campers?: number;
+  parkedCars?: number;
+  parkingCapacity?: number;
 }
 
 export function getBuildingSVG(
@@ -220,6 +222,96 @@ export function getBuildingSVG(
           <rect x="21" y="23" width="52" height="17" rx="4" fill="${level >= 3 ? '#92400e' : '#1e3528'}" stroke="#fef3c7" stroke-width="1.2"/>
           <text x="47" y="35" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="${level >= 3 ? '9.5' : '10.5'}" font-weight="700" fill="#fef3c7">${level >= 3 ? 'CENTRUM' : 'RECEP'}</text>
           ${flags}
+        </g>
+      `;
+    }
+
+    case 'parking': {
+      const parked = extra.parkedCars ?? 0;
+      const cap = extra.parkingCapacity ?? (level >= 3 ? 10 : level === 2 ? 7 : 4);
+      const lotFill = level >= 2 ? '#4b5563' : '#576066';
+      const curbStroke = level >= 3 ? '#facc15' : level === 2 ? '#cbd5e1' : '#9ca3af';
+
+      const slotPositions = [
+        { x: 10, y: 20 },
+        { x: 64, y: 20 },
+        { x: 10, y: 36 },
+        { x: 64, y: 36 },
+        { x: 10, y: 52 },
+        { x: 64, y: 52 },
+        { x: 10, y: 68 },
+        { x: 64, y: 68 },
+        { x: 10, y: 82 },
+        { x: 64, y: 82 }
+      ];
+
+      const carColors = [
+        '#0ea5e9',
+        '#f97316',
+        '#ef4444',
+        '#eab308',
+        '#22c55e',
+        '#a855f7',
+        '#f8fafc',
+        '#14b8a6',
+        '#fb7185',
+        '#60a5fa'
+      ];
+
+      let markingsSVG = '';
+      for (let i = 0; i < Math.min(cap, slotPositions.length); i++) {
+        const s = slotPositions[i];
+        markingsSVG += `<rect x="${s.x}" y="${s.y}" width="26" height="12" rx="2" fill="none" stroke="#e2e8f0" stroke-width="1" opacity="0.62"/>`;
+      }
+
+      let carsSVG = '';
+      for (let i = 0; i < Math.min(parked, cap, slotPositions.length); i++) {
+        const s = slotPositions[i];
+        const col = carColors[i % carColors.length];
+        carsSVG += `
+          <g transform="translate(${s.x + 2}, ${s.y + 1})" filter="url(#softShadow)">
+            <rect x="0" y="0" width="22" height="10" rx="3" fill="${col}" stroke="#1e293b" stroke-width="1"/>
+            <rect x="5" y="1.5" width="11" height="7" rx="1.5" fill="#bae6fd"/>
+          </g>
+        `;
+      }
+
+      const lamps =
+        level >= 2
+          ? `<circle cx="9" cy="14" r="3.2" fill="#fde047" stroke="#78350f" stroke-width="0.9"/>
+             <circle cx="91" cy="14" r="3.2" fill="#fde047" stroke="#78350f" stroke-width="0.9"/>
+             <rect x="38" y="12" width="6" height="8" rx="1.5" fill="#0284c7" stroke="#e0f2fe" stroke-width="0.9"/>`
+          : '';
+
+      const solarCarport =
+        level >= 3
+          ? `<g opacity="0.82">
+               <rect x="8" y="18" width="30" height="62" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+               <line x1="8" y1="38" x2="38" y2="38" stroke="#38bdf8" stroke-width="0.8"/>
+               <line x1="8" y1="58" x2="38" y2="58" stroke="#38bdf8" stroke-width="0.8"/>
+               <rect x="62" y="18" width="30" height="62" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+               <line x1="62" y1="38" x2="92" y2="38" stroke="#38bdf8" stroke-width="0.8"/>
+               <line x1="62" y1="58" x2="92" y2="58" stroke="#38bdf8" stroke-width="0.8"/>
+             </g>`
+          : '';
+
+      return `
+        <g filter="url(#softShadow)">
+          <!-- Paved Parking Lot Apron -->
+          <rect x="5" y="10" width="90" height="84" rx="8" fill="${lotFill}" stroke="${curbStroke}" stroke-width="1.8"/>
+          <!-- Central Through Driveway -->
+          <rect x="40" y="10" width="20" height="84" fill="#374151"/>
+          <line x1="50" y1="16" x2="50" y2="88" stroke="#fde68a" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.8"/>
+          ${markingsSVG}
+          ${carsSVG}
+          ${solarCarport}
+          ${lamps}
+          <!-- Top P Sign -->
+          <rect x="42" y="6" width="16" height="14" rx="3.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.1"/>
+          <text x="50" y="16.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="10" font-weight="700" fill="#ffffff">P</text>
+          <!-- Occupancy Counter Badge -->
+          <rect x="62" y="78" width="31" height="15" rx="5" fill="#162b1f" stroke="#fef3c7" stroke-width="1"/>
+          <text x="77.5" y="88.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="8.8" font-weight="700" fill="#fef3c7">${parked}/${cap}</text>
         </g>
       `;
     }

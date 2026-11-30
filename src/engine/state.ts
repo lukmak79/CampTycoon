@@ -21,6 +21,7 @@ export function createEmptyFinanceDay(day?: number): FinanceDay {
     ...(day !== undefined ? { day } : {}),
     parcel: 0,
     free: 0,
+    parking: 0,
     bar: 0,
     restaurant: 0,
     shop: 0,
@@ -61,6 +62,8 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
         zone = 'road';
       } else if (r === 6 && c === 1) {
         building = { type: 'reception', level: 1, broken: false };
+      } else if (r === 6 && c === 2) {
+        building = { type: 'parking', level: 1, broken: false };
       } else if (r === 6 && c === 3) {
         building = { type: 'sanitary', level: 1, broken: false, cleanliness: 96 };
       } else if (r === 2 && (c === 1 || c === 2)) {
@@ -169,6 +172,46 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
       ? (raw.grid as Tile[])
       : base.grid;
 
+  const bookings = Array.isArray(raw.bookings) ? [...raw.bookings] : base.bookings;
+  const pendingBookings = Array.isArray(raw.pendingBookings) ? [...raw.pendingBookings] : [];
+
+  // Ensure entrance tile (r=6, c=2 => index 38) has the Parking behind the barrier
+  const parkingIdx = 6 * GRID_COLS + 2;
+  const hasParking = grid.some((t) => t.building?.type === 'parking');
+  if (!hasParking && grid[parkingIdx]) {
+    const prevBuilding = grid[parkingIdx].building;
+    if (prevBuilding && prevBuilding.type !== 'reception') {
+      const targetZone = prevBuilding.type === 'free_meadow' ? 'free' : 'parcel';
+      const fallbackTile =
+        grid.find(
+          (t) =>
+            t.index !== parkingIdx &&
+            t.zone === targetZone &&
+            t.terrain === 'grass' &&
+            !t.building
+        ) ||
+        grid.find(
+          (t) =>
+            t.index !== parkingIdx &&
+            t.zone === targetZone &&
+            t.terrain === 'tree' &&
+            !t.building
+        );
+      if (fallbackTile) {
+        fallbackTile.terrain = 'grass';
+        fallbackTile.building = prevBuilding;
+        bookings.forEach((b) => {
+          if (b.tileIndex === parkingIdx) b.tileIndex = fallbackTile.index;
+        });
+        pendingBookings.forEach((b) => {
+          if (b.tileIndex === parkingIdx) b.tileIndex = fallbackTile.index;
+        });
+      }
+    }
+    grid[parkingIdx].terrain = 'grass';
+    grid[parkingIdx].building = { type: 'parking', level: 1, broken: false };
+  }
+
   const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
   const savedDay = typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1;
   const rawMoney =
@@ -196,6 +239,8 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
         ? raw.weatherIndex
         : 0,
     grid,
+    bookings,
+    pendingBookings,
     prices: {
       ...FAIR_PRICES,
       ...(typeof raw.prices === 'object' && raw.prices ? raw.prices : {})

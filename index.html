@@ -303,8 +303,11 @@
 
                 <g filter="url(#softShadow)">
                   <rect x="218" y="692" width="11" height="11" rx="2" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2" />
-                  <line x1="228" y1="697.5" x2="275" y2="697.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
-                  <line x1="228" y1="697.5" x2="275" y2="697.5" stroke="#dc2626" stroke-width="5" stroke-dasharray="8 8" stroke-linecap="round" />
+                  <circle id="barrier-lamp" cx="223.5" cy="697.5" r="2.5" fill="#fca5a5" />
+                  <g id="barrier-arm-group" style="transform-origin: 228px 697.5px; transition: transform 0.3s ease;">
+                    <line x1="228" y1="697.5" x2="275" y2="697.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
+                    <line x1="228" y1="697.5" x2="275" y2="697.5" stroke="#dc2626" stroke-width="5" stroke-dasharray="8 8" stroke-linecap="round" />
+                  </g>
                 </g>
 
                 <g transform="translate(292, 690)" filter="url(#softShadow)">
@@ -338,6 +341,7 @@
               </g>
 
               <g id="layer-objects" aria-hidden="true"></g>
+              <g id="layer-traffic" pointer-events="none" aria-hidden="true"></g>
               <g id="layer-interaction" role="group" aria-label="Siatka działek kempingu"></g>
             </svg>
 

@@ -119,7 +119,7 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
   });
 
-  it('exercises SVG map tiles (tree clearing, building inspection) and all 5 tabs', () => {
+  it('exercises SVG map tiles (tree clearing, building inspection) and all 5 tabs', async () => {
     const modal = document.getElementById('game-modal') as HTMLDialogElement;
 
     // Click a tree tile (row 1, col 0 => index 6)
@@ -241,5 +241,48 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.querySelector<HTMLButtonElement>('[data-action="gienio-choice"][data-choice="A"]')!.click();
     expect(modal.hasAttribute('open')).toBe(false);
     expect(document.getElementById('panel-map')!.textContent).toContain('Wizyty: 1');
+
+    // Click Parking tile (index 38) -> opens Parking modal with parked cars info
+    const parkingHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="38"]')!;
+    parkingHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.textContent).toContain('Zatoczka Parkingowa');
+    expect(modal.textContent).toContain('Zaparkowane auta gości');
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
+
+    // Verify live affordability update in Build menu + Traffic barrier arm lift
+    const { updateAffordableButtonsInPlace } = await import('../src/render/panelsRenderer');
+    const { createInitialState } = await import('../src/engine/state');
+    const { clearTraffic, enqueueTrafficEvents, updateAndRenderTraffic } = await import(
+      '../src/render/trafficSystem'
+    );
+
+    document.getElementById('tab-build')!.click();
+    const lowState = createInitialState({ worldLevel: 1 });
+    lowState.money = 500;
+    updateAffordableButtonsInPlace(lowState);
+    const barBuildBtn = document.querySelector<HTMLButtonElement>(
+      '[data-action="start-build"][data-build-type="bar"]'
+    )!;
+    expect(barBuildBtn.disabled).toBe(true);
+    expect(barBuildBtn.textContent).toContain('Brak środków');
+
+    lowState.money = 5000;
+    updateAffordableButtonsInPlace(lowState);
+    expect(barBuildBtn.disabled).toBe(false);
+    expect(barBuildBtn.textContent).toContain('Wybierz pole');
+
+    // Test vehicle driving up to barrier gate and lifting the barrier arm
+    clearTraffic();
+    enqueueTrafficEvents([{ direction: 'in', vehicle: 'caravan_rig', targetTileIndex: 14 }], true);
+    let lifted = false;
+    for (let step = 0; step < 50; step++) {
+      updateAndRenderTraffic(0.1, 1, true);
+      if (document.getElementById('barrier-arm-group')!.style.transform.includes('-74deg')) {
+        lifted = true;
+        break;
+      }
+    }
+    expect(lifted).toBe(true);
   });
 });

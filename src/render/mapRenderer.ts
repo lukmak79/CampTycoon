@@ -3,6 +3,7 @@ import { GRID_COLS, GRID_ROWS } from '../config/constants';
 import { getActiveBookingForTile } from '../engine/bookings';
 import {
   canBuildOnTile,
+  countParkedCars,
   getCurrentLocation,
   getFreeZoneCapacity
 } from '../engine/economy';
@@ -48,6 +49,10 @@ function describeTileForAssistiveTech(
     }
     if (b.type === 'sanitary') {
       return `${pos}: ${lvlName} (czystość ${Math.round(b.cleanliness ?? 100)}%${fault})`;
+    }
+    if (b.type === 'parking') {
+      const pInfo = countParkedCars(state);
+      return `${pos}: ${lvlName} (${pInfo.parked} z ${pInfo.capacity} miejsc zajętych${fault})`;
     }
     return `${pos}: ${lvlName} (poziom ${b.level}${fault})`;
   }
@@ -108,6 +113,7 @@ export function renderMap(
 
   applyBiomeToMapSVG(state);
   const biome = getCurrentLocation(state).biome;
+  const parkingStats = countParkedCars(state);
 
   let objHTML = '';
   let intHTML = '';
@@ -124,7 +130,9 @@ export function renderMap(
       let inner = getBuildingSVG(b.type, b.level, {
         parcelCode: b.parcelCode,
         activeBooking,
-        campers: b.campers || 0
+        campers: b.campers || 0,
+        parkedCars: parkingStats.parked,
+        parkingCapacity: parkingStats.capacity
       });
 
       if (b.type === 'sanitary') {

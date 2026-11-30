@@ -11,17 +11,20 @@ import { WEATHERS } from '../config/staffAndMarketing';
 import { generateBookingRequest, getActiveBookingForTile } from './bookings';
 import {
   calculateBookingFinancials,
+  countParkedCars,
   formatMoney,
   getBuildingUpkeep,
   getCurrentLocation,
   getFreeZoneCapacity,
+  getParkingDailyRatePerCar,
+  getParkingTile,
   getPrestigeRevenueMult,
   getPriceDemandFactor,
   getReceptionLevel,
   getStaffDailyCost
 } from './economy';
 import { createEmptyFinanceDay } from './state';
-import type { GameState, PriceKey, StaffId } from './types';
+import type { GameState, PriceKey, StaffId, VehicleType } from './types';
 
 export interface FloatingBubble {
   tileIndex: number;
@@ -34,13 +37,26 @@ export interface ToastNotice {
   type: 'info' | 'success' | 'warn' | 'error';
 }
 
+export interface TrafficEvent {
+  direction: 'in' | 'out';
+  vehicle: 'car' | 'camper' | 'caravan_rig';
+  targetTileIndex: number;
+}
+
 export interface SimulationStepResult {
   floating: FloatingBubble[];
   toasts: ToastNotice[];
+  traffic: TrafficEvent[];
   mapChanged: boolean;
   bookingsChanged: boolean;
   missionCompletedCount: number;
   triggeredEvent: RandomEventDef | null;
+}
+
+export function vehicleTypeToTrafficKind(v: VehicleType): TrafficEvent['vehicle'] {
+  if (v === 'camper') return 'camper';
+  if (v === 'caravan') return 'caravan_rig';
+  return 'car';
 }
 
 export function countActiveGuests(state: GameState): number {
@@ -94,12 +110,16 @@ export function runSimulationPulse(
 ): SimulationStepResult {
   const floating: FloatingBubble[] = [];
   const toasts: ToastNotice[] = [];
+  const traffic: TrafficEvent[] = [];
   let mapChanged = false;
   let bookingsChanged = false;
 
   const weather = WEATHERS[state.weatherIndex] || WEATHERS[0];
   const marketingId = state.marketing ? state.marketing.id : null;
   const recLvl = getReceptionLevel(state);
+  const parkingTile = getParkingTile(state);
+  const parkingIndex = parkingTile ? parkingTile.index : 38;
+  const parkingLvl = parkingTile?.building && !parkingTile.building.broken ? parkingTile.building.level : 0;
 
   // 1. Booking inquiries
   let bookingChance = 0.24 * (1 + (recLvl - 1) * 0.15);
@@ -125,12 +145,21 @@ export function runSimulationPulse(
           text: `+${formatMoney(bkRes.deposit)}`,
           tone: 'emerald'
         });
+        const activeToday = getActiveBookingForTile(state, bkRes.tileIndex, state.day);
+        if (activeToday && activeToday.startDay === state.day) {
+          traffic.push({
+            direction: 'in',
+            vehicle: vehicleTypeToTrafficKind(activeToday.vehicleType),
+            targetTileIndex: bkRes.tileIndex
+          });
+        }
       }
     }
   }
 
   // 2. Free zone rotation
   const recFreeBonus = recLvl >= 3 ? 1.1 : 1.0;
+  const parkingFreeBonus = parkingLvl >= 3 ? 1.2 : parkingLvl === 2 ? 1.1 : 1.0;
   const prestigeMult = getPrestigeRevenueMult(state);
   const freePriceDemand = getPriceDemandFactor(
     state,
@@ -150,6 +179,7 @@ export function runSimulationPulse(
       freePriceDemand *
       lvlAttract *
       recFreeBonus *
+      parkingFreeBonus *
       (marketingId === 'social' ? 1.35 : 1);
 
     const currentCampers = tile.building.campers || 0;
@@ -164,6 +194,11 @@ export function runSimulationPulse(
         text: `+${formatMoney(entryFee)}`,
         tone: 'lime'
       });
+      traffic.push({
+        direction: 'in',
+        vehicle: 'car',
+        targetTileIndex: parkingIndex
+      });
       mapChanged = true;
     } else if (
       currentCampers > 0 &&
@@ -171,9 +206,31 @@ export function runSimulationPulse(
       rng() < 0.25
     ) {
       tile.building.campers = currentCampers - 1;
+      traffic.push({
+        direction: 'out',
+        vehicle: 'car',
+        targetTileIndex: parkingIndex
+      });
       mapChanged = true;
     }
   });
+
+  // 2B. Parking meter pulse revenue
+  if (parkingTile?.building && !parkingTile.building.broken) {
+    const { parked } = countParkedCars(state);
+    if (parked > 0 && rng() < 0.34) {
+      const rate = getParkingDailyRatePerCar(parkingTile.building.level);
+      const fee = Math.max(8, Math.round(parked * rate * 0.25 * prestigeMult));
+      state.money += fee;
+      state.todayFinance.parking += fee;
+      state.stats.totalRevenue += fee;
+      floating.push({
+        tileIndex: parkingTile.index,
+        text: `+${formatMoney(fee)}`,
+        tone: 'yellow'
+      });
+    }
+  }
 
   // 3. Gastronomy & shop revenue
   const totalGuests = countActiveGuests(state);
@@ -308,6 +365,7 @@ export function runSimulationPulse(
   return {
     floating,
     toasts,
+    traffic,
     mapChanged,
     bookingsChanged,
     missionCompletedCount: missionToasts.length,
@@ -320,9 +378,13 @@ export function runEndOfDay(
   rng: () => number = Math.random
 ): SimulationStepResult {
   const toasts: ToastNotice[] = [];
+  const traffic: TrafficEvent[] = [];
   const loc = getCurrentLocation(state);
+  const prestigeMult = getPrestigeRevenueMult(state);
+  const parkingTile = getParkingTile(state);
+  const parkingIndex = parkingTile ? parkingTile.index : 38;
 
-  // 1. Nightly booking remainders
+  // 1. Nightly booking remainders + daily parking fee settlement
   state.bookings.forEach((bk) => {
     if (state.day >= bk.startDay && state.day < bk.startDay + bk.nights) {
       const fin = calculateBookingFinancials(state, bk.pricePerNight, bk.nights, bk.depositRate);
@@ -332,7 +394,19 @@ export function runEndOfDay(
     }
   });
 
+  if (parkingTile?.building && !parkingTile.building.broken) {
+    const { parked } = countParkedCars(state);
+    if (parked > 0) {
+      const rate = getParkingDailyRatePerCar(parkingTile.building.level);
+      const dailyParkingEarn = Math.round(parked * rate * 0.65 * prestigeMult);
+      state.money += dailyParkingEarn;
+      state.todayFinance.parking += dailyParkingEarn;
+      state.stats.totalRevenue += dailyParkingEarn;
+    }
+  }
+
   // 2. Morning turnover on Free Zone
+  let freeLeavingTotal = 0;
   state.grid.forEach((t) => {
     if (t.building?.type === 'free_meadow' && (t.building.campers || 0) > 0) {
       let leaving = 0;
@@ -340,6 +414,7 @@ export function runEndOfDay(
       for (let i = 0; i < count; i++) {
         if (rng() < 0.45) leaving++;
       }
+      freeLeavingTotal += leaving;
       t.building.campers = Math.max(0, count - leaving);
     }
   });
@@ -366,6 +441,7 @@ export function runEndOfDay(
   const grossToday =
     state.todayFinance.parcel +
     state.todayFinance.free +
+    state.todayFinance.parking +
     state.todayFinance.bar +
     state.todayFinance.restaurant +
     state.todayFinance.shop;
@@ -399,11 +475,35 @@ export function runEndOfDay(
   // 4. Rating & simulated guest opinion
   updateRatingAndReviews(state);
 
-  // 5. Roll day forward
+  // 5. Roll day forward & schedule morning check-out / check-in traffic
   const finishedDay = state.day;
   state.lastDayFinance = { ...state.todayFinance, day: finishedDay };
   state.todayFinance = createEmptyFinanceDay();
   state.day += 1;
+
+  state.bookings.forEach((bk) => {
+    if (bk.startDay + bk.nights === state.day) {
+      traffic.push({
+        direction: 'out',
+        vehicle: vehicleTypeToTrafficKind(bk.vehicleType),
+        targetTileIndex: bk.tileIndex
+      });
+    } else if (bk.startDay === state.day) {
+      traffic.push({
+        direction: 'in',
+        vehicle: vehicleTypeToTrafficKind(bk.vehicleType),
+        targetTileIndex: bk.tileIndex
+      });
+    }
+  });
+
+  for (let i = 0; i < Math.min(2, freeLeavingTotal); i++) {
+    traffic.push({
+      direction: 'out',
+      vehicle: 'car',
+      targetTileIndex: parkingIndex
+    });
+  }
 
   state.bookings = state.bookings.filter((bk) => bk.startDay + bk.nights > state.day);
   state.pendingBookings = state.pendingBookings.filter((req) => req.startDay >= state.day);
@@ -442,6 +542,7 @@ export function runEndOfDay(
   return {
     floating: [],
     toasts,
+    traffic,
     mapChanged: true,
     bookingsChanged: true,
     missionCompletedCount: missionToasts.length,
@@ -483,6 +584,8 @@ function updateRatingAndReviews(state: GameState): void {
       delta += 0.03;
     } else if (b.type === 'restaurant' && b.level >= 3) {
       delta += 0.05;
+    } else if (b.type === 'parking' && b.level >= 3) {
+      delta += 0.04;
     }
   });
 

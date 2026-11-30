@@ -32,10 +32,12 @@ import {
 } from './engine/economy';
 import {
   checkMissions,
+  countActiveGuests,
   repayEmergencyLoan,
   runEndOfDay,
   runSimulationPulse,
-  takeEmergencyLoan
+  takeEmergencyLoan,
+  vehicleTypeToTrafficKind
 } from './engine/simulation';
 import {
   createInitialState,
@@ -70,13 +72,20 @@ import {
   openRandomEventModal,
   openSettingsModal,
   openTreeModal,
-  openUpgradeLegendModal
+  openUpgradeLegendModal,
+  updateOpenModalAffordabilityInPlace
 } from './render/modals';
 import {
   renderActiveTabPanel,
+  updateAffordableButtonsInPlace,
   updateOfficePanelLiveInPlace,
   updatePriceSliderLiveDOM
 } from './render/panelsRenderer';
+import {
+  clearTraffic,
+  enqueueTrafficEvents,
+  updateAndRenderTraffic
+} from './render/trafficSystem';
 
 let state: GameState;
 let currentTab: TabId = 'map';
@@ -98,6 +107,19 @@ let gienioCooldownSec = 12;
 let gienioHideSec = 0;
 let lastGienioId = '';
 let lastBananaSummonDay = 0;
+let ambientTrafficSec = 20;
+
+function isMotionAllowed(): boolean {
+  if (!state || !state.motionEnabled) return false;
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function getMapExtraState(): { gienioPeeking: boolean; canSummonGienio: boolean } {
   return {
@@ -314,6 +336,10 @@ function unlockPinScreen(silent = false): void {
   if (lockScreen) lockScreen.hidden = true;
   setAppShellInert(false);
   lastFrameTime = performance.now();
+  enqueueTrafficEvents(
+    [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
+    isMotionAllowed()
+  );
 }
 
 function lockPinScreen(): void {
@@ -662,6 +688,18 @@ function bindEvents(): void {
               'success'
             );
             spawnFloatingText(state, res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
+            if (res.booking.startDay === state.day) {
+              enqueueTrafficEvents(
+                [
+                  {
+                    direction: 'in',
+                    vehicle: vehicleTypeToTrafficKind(res.booking.vehicleType),
+                    targetTileIndex: res.booking.tileIndex
+                  }
+                ],
+                isMotionAllowed()
+              );
+            }
           }
           runMissionCheckWithFeedback();
         }
@@ -762,12 +800,17 @@ function bindEvents(): void {
           motionEnabled: state.motionEnabled,
           theme: state.theme
         });
+        clearTraffic();
         generateBookingRequest(state);
         playSound('cash', state.soundEnabled);
         closeModalDialog();
         switchTab('map', false);
         refreshAllUI();
         saveGameToStorage(state);
+        enqueueTrafficEvents(
+          [{ direction: 'in', vehicle: 'camper', targetTileIndex: 13 }],
+          isMotionAllowed()
+        );
         showToast(
           `Otwarto nową lokalizację: ${next.name}! Bonus prestiżu +${(next.level - 1) * 12}%`,
           'success'
@@ -853,6 +896,7 @@ function bindEvents(): void {
         gienioModalOpen = false;
         gienioCooldownSec = 10;
         lastBananaSummonDay = 0;
+        clearTraffic();
         generateBookingRequest(state);
         generateBookingRequest(state);
         saveGameToStorage(state);
@@ -860,6 +904,10 @@ function bindEvents(): void {
         closeModalDialog();
         switchTab('map', false);
         refreshAllUI();
+        enqueueTrafficEvents(
+          [{ direction: 'in', vehicle: 'car', targetTileIndex: 38 }],
+          isMotionAllowed()
+        );
         showToast('Rozpoczęto nową grę od Dnia 1!', 'info');
         break;
       }
@@ -1103,9 +1151,33 @@ function gameLoop(now: number): void {
       }
     }
 
+    // Ambient guest excursion car if gate was quiet for a while and guests are on site
+    ambientTrafficSec -= dt * gameSpeed;
+    if (ambientTrafficSec <= 0) {
+      ambientTrafficSec = 18 + Math.random() * 14;
+      if (countActiveGuests(state) > 0) {
+        enqueueTrafficEvents(
+          [
+            {
+              direction: Math.random() < 0.55 ? 'in' : 'out',
+              vehicle: 'car',
+              targetTileIndex: 38
+            }
+          ],
+          isMotionAllowed()
+        );
+      }
+    }
+
+    updateAndRenderTraffic(dt, gameSpeed, isMotionAllowed());
+
     if (tickAccumulator >= PULSE_INTERVAL_SEC) {
       tickAccumulator -= PULSE_INTERVAL_SEC;
       const pulseRes = runSimulationPulse(state);
+      if (pulseRes.traffic.length > 0) {
+        ambientTrafficSec = 20;
+        enqueueTrafficEvents(pulseRes.traffic, isMotionAllowed());
+      }
       pulseRes.floating.forEach((f) =>
         spawnFloatingText(state, f.tileIndex, f.text, f.tone)
       );
@@ -1124,12 +1196,18 @@ function gameLoop(now: number): void {
       } else if (currentTab === 'office') {
         updateOfficePanelLiveInPlace(state);
       }
+      updateAffordableButtonsInPlace(state);
+      updateOpenModalAffordabilityInPlace(state);
       updateHUD(state, gameSpeed, buildModeType, currentTab);
     }
 
     if (state.dayProgress >= 1) {
       state.dayProgress = 0;
       const dayRes = runEndOfDay(state);
+      if (dayRes.traffic.length > 0) {
+        ambientTrafficSec = 22;
+        enqueueTrafficEvents(dayRes.traffic, isMotionAllowed());
+      }
       dayRes.toasts.forEach((t) => showToast(t.message, t.type));
       if (dayRes.missionCompletedCount > 0) {
         playSound('cash', state.soundEnabled);

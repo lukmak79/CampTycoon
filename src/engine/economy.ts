@@ -39,6 +39,46 @@ export function getReceptionLevel(state: Pick<GameState, 'grid'>): number {
   return rec?.building ? rec.building.level : 1;
 }
 
+export function getParkingTile(state: Pick<GameState, 'grid'>): Tile | undefined {
+  return state.grid.find((t) => t.building?.type === 'parking');
+}
+
+export function getParkingCapacity(level = 1): number {
+  if (level >= 3) return 10;
+  if (level === 2) return 7;
+  return 4;
+}
+
+export function getParkingDailyRatePerCar(level = 1): number {
+  if (level >= 3) return 35;
+  if (level === 2) return 26;
+  return 18;
+}
+
+export function countParkedCars(state: Pick<GameState, 'grid'>): {
+  parked: number;
+  capacity: number;
+} {
+  const parkingTile = getParkingTile(state);
+  if (!parkingTile?.building) return { parked: 0, capacity: 0 };
+  const cap = getParkingCapacity(parkingTile.building.level);
+  if (parkingTile.building.broken) return { parked: 0, capacity: cap };
+
+  const freeCampers = state.grid
+    .filter((t) => t.building?.type === 'free_meadow' && !t.building.broken)
+    .reduce((sum, t) => sum + (t.building?.campers || 0), 0);
+
+  const gastroCount = state.grid.filter(
+    (t) => t.building && (t.building.type === 'bar' || t.building.type === 'restaurant') && !t.building.broken
+  ).length;
+  const visitorCars = freeCampers > 0 ? Math.min(3, gastroCount) : 0;
+
+  return {
+    parked: Math.min(cap, freeCampers + visitorCars),
+    capacity: cap
+  };
+}
+
 export function getDepositRateForReception(recLevel: number): number {
   return 0.30 + (Math.max(1, recLevel) - 1) * 0.05;
 }

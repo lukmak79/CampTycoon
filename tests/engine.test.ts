@@ -3,13 +3,16 @@ import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
+  countParkedCars,
   getDemolishRefund,
-  getDynamicBuildCost
+  getDynamicBuildCost,
+  getParkingTile
 } from '../src/engine/economy';
 import { countActiveGuests, runEndOfDay } from '../src/engine/simulation';
 import {
   createInitialState,
   loadGameFromStorage,
+  migrateSaveData,
   resetGameInStorage,
   saveGameToStorage
 } from '../src/engine/state';
@@ -119,5 +122,19 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(getDynamicBuildCost(state, 'sanitary')).toBe(2200);
     expect(getDynamicBuildCost(state, 'bar')).toBe(2800);
     expect(countActiveGuests(state)).toBeGreaterThanOrEqual(5);
+  });
+
+  it('places Parking behind the barrier on tile 38 and migrates older saves safely', () => {
+    const fresh = createInitialState({ worldLevel: 1 });
+    const pTile = getParkingTile(fresh);
+    expect(pTile?.index).toBe(38);
+    expect(countParkedCars(fresh)).toEqual({ parked: 3, capacity: 4 });
+
+    // Simulate an older save where the player had built a Bar on tile 38
+    const oldSave = createInitialState({ worldLevel: 1 });
+    oldSave.grid[38].building = { type: 'bar', level: 2, broken: false };
+    const migrated = migrateSaveData(oldSave as unknown as Record<string, unknown>);
+    expect(migrated.grid[38].building?.type).toBe('parking');
+    expect(migrated.grid.some((t) => t.building?.type === 'bar' && t.building.level === 2)).toBe(true);
   });
 });

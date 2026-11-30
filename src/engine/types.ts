@@ -2,6 +2,7 @@ export type ZoneType = 'parcel' | 'free' | 'water' | 'road';
 export type TerrainType = 'grass' | 'tree' | 'water' | 'road';
 export type BuildingType =
   | 'reception'
+  | 'parking'
   | 'parcel_std'
   | 'parcel_prem'
   | 'free_meadow'
@@ -57,6 +58,7 @@ export type IconName =
   | 'basket'
   | 'children'
   | 'reception'
+  | 'parking'
   | 'book'
   | 'trophy'
   | 'volumeOn'
@@ -167,6 +169,7 @@ export interface FinanceDay {
   day?: number;
   parcel: number;
   free: number;
+  parking: number;
   bar: number;
   restaurant: number;
   shop: number;

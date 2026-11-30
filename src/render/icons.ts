@@ -38,6 +38,7 @@ const ICON_PATHS: Record<IconName, string> = {
   basket: '<path d="M4 10h16l-2 10H6L4 10z"/><path d="M9 10l3-6 3 6"/>',
   children: '<circle cx="8" cy="7" r="2.2"/><path d="M5 19v-5l3-2 3 2v5"/><circle cx="16" cy="8.5" r="2"/><path d="M13.5 19v-4l2.5-1.5 2.5 1.5v4"/>',
   reception: '<path d="M3 20h18M5 20V9l7-5 7 5v11"/><rect x="9.5" y="13" width="5" height="7"/>',
+  parking: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M9.5 16.5v-9h3.8a2.7 2.7 0 0 1 0 5.4H9.5"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5V5.5z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><line x1="12" y1="14" x2="12" y2="19"/><line x1="8" y1="19" x2="16" y2="19"/>',
   volumeOn: '<polygon points="5,9 9,9 14,5 14,19 9,15 5,15"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/>',

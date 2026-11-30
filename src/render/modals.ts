@@ -6,12 +6,14 @@ import { MISSIONS } from '../config/missions';
 import { getActiveBookingForTile } from '../engine/bookings';
 import {
   canAdvanceLocation,
+  countParkedCars,
   formatMoney,
   getBuildingUpkeep,
   getCurrentLocation,
   getDemolishRefund,
   getFreeZoneCapacity,
   getNextLocation,
+  getParkingDailyRatePerCar,
   getPrestigeRevenueMult,
   getReceptionLevel,
   getRepairCost,
@@ -187,6 +189,21 @@ export function openBuildingModal(state: GameState, tile: Tile): void {
     statusHTML = `<div class="state-box ${state.staff.gastro ? 'state-box-good' : 'state-box-warn'}">
       <strong>Wydajność lokalu:</strong> ${eff}
     </div>`;
+  } else if (b.type === 'parking') {
+    const pStats = countParkedCars(state);
+    const rate = getParkingDailyRatePerCar(b.level);
+    statusHTML = `
+      <div class="state-box state-box-good stack-sm">
+        <div style="display:flex;justify-content:space-between;">
+          <span>Zaparkowane auta gości:</span>
+          <strong>${pStats.parked} / ${pStats.capacity}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span>Bazowa opłata postojowa:</span>
+          <strong>+${formatMoney(rate)} / auto / dzień</strong>
+        </div>
+      </div>
+    `;
   }
 
   const perksHTML = `
@@ -587,4 +604,66 @@ export function openGienioModal(prank: GienioPrank): void {
     `,
     'any'
   );
+}
+
+export function updateOpenModalAffordabilityInPlace(state: GameState): void {
+  const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
+  if (!dialog || !dialog.open) return;
+
+  const treeBtn = dialog.querySelector<HTMLButtonElement>('[data-action="clear-tree"]');
+  if (treeBtn) {
+    const cost = getTreeClearCost(state);
+    const canAfford = state.money >= cost;
+    treeBtn.disabled = !canAfford;
+    treeBtn.className = `${canAfford ? 'btn-primary' : 'btn-secondary'} w-full`;
+  }
+
+  const upgradeBtn = dialog.querySelector<HTMLButtonElement>('[data-action="upgrade-building"]');
+  if (upgradeBtn && upgradeBtn.dataset.tileIndex !== undefined) {
+    const tile = state.grid[Number(upgradeBtn.dataset.tileIndex)];
+    const b = tile?.building;
+    if (b && b.level < 3) {
+      const nextCost = getUpgradeCost(state, b.type, b.level);
+      let lockReason = '';
+      if (b.level === 2 && b.type === 'reception' && state.rating < 4.0) {
+        lockReason = 'Wymaga oceny kempingu min. 4.0';
+      } else if (b.level === 2 && b.type !== 'reception' && getReceptionLevel(state) < 2) {
+        lockReason = 'Wymaga Recepcji Lvl 2';
+      }
+      if (nextCost !== null) {
+        const canAfford = !lockReason && state.money >= nextCost;
+        upgradeBtn.disabled = !canAfford;
+        upgradeBtn.className = `${canAfford ? 'btn-accent' : 'btn-secondary'} w-full`;
+      }
+    }
+  }
+
+  const cleanBtn = dialog.querySelector<HTMLButtonElement>('[data-action="clean-sanitary"]');
+  if (cleanBtn && cleanBtn.dataset.tileIndex !== undefined) {
+    const tile = state.grid[Number(cleanBtn.dataset.tileIndex)];
+    const b = tile?.building;
+    if (b?.type === 'sanitary') {
+      const clean = Math.round(b.cleanliness ?? 100);
+      const cost = getSanitaryCleanCost(state, b.level);
+      cleanBtn.disabled = state.money < cost || clean >= 100;
+    }
+  }
+
+  const repairBtn = dialog.querySelector<HTMLButtonElement>('[data-action="repair-building"]');
+  if (repairBtn) {
+    repairBtn.disabled = state.money < getRepairCost(state);
+  }
+
+  const advanceBtn = dialog.querySelector<HTMLButtonElement>('[data-action="advance-location"]');
+  if (advanceBtn) {
+    const next = getNextLocation(state);
+    const allOk = canAdvanceLocation(state);
+    advanceBtn.disabled = !allOk;
+    advanceBtn.className = `${allOk ? 'btn-primary' : 'btn-secondary'} w-full`;
+    if (next) {
+      advanceBtn.textContent = allOk
+        ? `Wykup grunt i otwórz: ${next.name}`
+        : 'Spełnij powyższe warunki awansu';
+    }
+  }
 }

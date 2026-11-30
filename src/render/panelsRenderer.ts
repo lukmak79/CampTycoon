@@ -470,7 +470,8 @@ export function renderOfficePanel(state: GameState): string {
     ? `Zamknięty raport z Dnia ${state.lastDayFinance.day}`
     : `Bieżący Dzień ${state.day} (w trakcie rozliczenia)`;
 
-  const totalRev = fin.parcel + fin.free + fin.bar + fin.restaurant + fin.shop;
+  const totalRev =
+    fin.parcel + fin.free + (fin.parking || 0) + fin.bar + fin.restaurant + fin.shop;
   const utilities = fin.utilities || 0;
   const tax = fin.tax || 0;
   const loanInterest = fin.loanInterest || 0;
@@ -567,6 +568,7 @@ export function renderOfficePanel(state: GameState): string {
         <h3 id="finance-report-heading" style="font-size:0.95rem;">${finLabel}</h3>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parcele (zaliczki i dopłaty):</span><strong id="office-fin-parcel" style="color:var(--good-text);">+${formatMoney(fin.parcel)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Free Zona (wjazdy namiotowe):</span><strong id="office-fin-free" style="color:var(--good-text);">+${formatMoney(fin.free)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Parking za szlabanem:</span><strong id="office-fin-parking" style="color:var(--good-text);">+${formatMoney(fin.parking || 0)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Bar Kempingowy:</span><strong id="office-fin-bar" style="color:var(--good-text);">+${formatMoney(fin.bar)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Restauracja:</span><strong id="office-fin-rest" style="color:var(--good-text);">+${formatMoney(fin.restaurant)}</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:0.82rem;"><span>Sklepik:</span><strong id="office-fin-shop" style="color:var(--good-text);">+${formatMoney(fin.shop)}</strong></div>
@@ -638,7 +640,8 @@ export function updateOfficePanelLiveInPlace(state: GameState): void {
 
   if (!state.lastDayFinance) {
     const fin = state.todayFinance;
-    const totalRev = fin.parcel + fin.free + fin.bar + fin.restaurant + fin.shop;
+    const totalRev =
+    fin.parcel + fin.free + (fin.parking || 0) + fin.bar + fin.restaurant + fin.shop;
     const totalExp =
       fin.upkeep + fin.staff + (fin.utilities || 0) + (fin.tax || 0) + (fin.loanInterest || 0);
     const net = totalRev - totalExp;
@@ -649,6 +652,7 @@ export function updateOfficePanelLiveInPlace(state: GameState): void {
     };
     setTxt('office-fin-parcel', `+${formatMoney(fin.parcel)}`);
     setTxt('office-fin-free', `+${formatMoney(fin.free)}`);
+    setTxt('office-fin-parking', `+${formatMoney(fin.parking || 0)}`);
     setTxt('office-fin-bar', `+${formatMoney(fin.bar)}`);
     setTxt('office-fin-rest', `+${formatMoney(fin.restaurant)}`);
     setTxt('office-fin-shop', `+${formatMoney(fin.shop)}`);
@@ -667,6 +671,64 @@ export function updateOfficePanelLiveInPlace(state: GameState): void {
       const payable = Math.min(state.emergencyDebt, Math.max(0, Math.floor(state.money)));
       repayBtn.textContent = `Spłać z konta (${formatMoney(payable)})`;
     }
+  }
+}
+
+export function updateAffordableButtonsInPlace(state: GameState): void {
+  const recLvl = getReceptionLevel(state);
+
+  const buildPanel = document.getElementById('panel-build');
+  if (buildPanel && !buildPanel.hidden) {
+    const buildBtns = buildPanel.querySelectorAll<HTMLButtonElement>('[data-action="start-build"]');
+    buildBtns.forEach((btn) => {
+      const bType = btn.dataset.buildType as keyof typeof BUILDINGS | undefined;
+      if (!bType || !BUILDINGS[bType]) return;
+      const def = BUILDINGS[bType];
+      const dynCost = getDynamicBuildCost(state, bType);
+      const lockedByRec = Boolean(def.reqReceptionLvl && recLvl < def.reqReceptionLvl);
+      const canAfford = !lockedByRec && state.money >= dynCost;
+
+      btn.disabled = lockedByRec || !canAfford;
+      btn.className = `${canAfford ? 'btn-primary' : 'btn-secondary'} w-full`;
+
+      let buttonLabel = `Wybierz pole (${formatMoney(dynCost)})`;
+      if (lockedByRec) {
+        buttonLabel = `Wymaga Recepcji Lvl ${def.reqReceptionLvl}`;
+      } else if (!canAfford) {
+        buttonLabel = `Brak środków (${formatMoney(dynCost)})`;
+      }
+      btn.innerHTML = `${iconSvg(lockedByRec ? 'lock' : 'hammer', 'ui-icon-sm')} ${buttonLabel}`;
+    });
+  }
+
+  const managePanel = document.getElementById('panel-manage');
+  if (managePanel && !managePanel.hidden) {
+    const mktBtns = managePanel.querySelectorAll<HTMLButtonElement>('[data-action="start-marketing"]');
+    mktBtns.forEach((btn) => {
+      const mId = btn.dataset.marketingId;
+      const m = MARKETING_DEFS.find((x) => x.id === mId);
+      if (!m) return;
+      const canAfford = state.money >= m.cost;
+      btn.disabled = !canAfford;
+      btn.className = canAfford ? 'btn-accent' : 'btn-secondary';
+    });
+  }
+
+  const mapPanel = document.getElementById('panel-map');
+  if (mapPanel && !mapPanel.hidden) {
+    const cleanBtns = mapPanel.querySelectorAll<HTMLButtonElement>('[data-action="clean-sanitary"]');
+    cleanBtns.forEach((btn) => {
+      const tile = state.grid[Number(btn.dataset.tileIndex)];
+      if (!tile || tile.building?.type !== 'sanitary') return;
+      const cost = getSanitaryCleanCost(state, tile.building.level);
+      btn.disabled = state.money < cost;
+    });
+
+    const repairBtns = mapPanel.querySelectorAll<HTMLButtonElement>('[data-action="repair-building"]');
+    const repairCost = getRepairCost(state);
+    repairBtns.forEach((btn) => {
+      btn.disabled = state.money < repairCost;
+    });
   }
 }
 

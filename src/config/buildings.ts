@@ -19,6 +19,24 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
       'Wymaga oceny 4.0. Limit 12 rezerwacji, +30% zapytań, zaliczka 40%, +0.06 oceny dziennie, +10% ruchu na Free Zonie.'
     ]
   },
+  parking: {
+    id: 'parking',
+    name: 'Parking za Szlabanem',
+    icon: 'parking',
+    zone: 'parcel',
+    desc: 'Strefa postojowa tuż za bramą wjazdową dla aut gości namiotowych i klientów gastronomii. Przynosi zysk z opłat postojowych.',
+    cost: 0,
+    upkeep: 15,
+    canBuild: false,
+    canDemolish: false,
+    levelNames: ['Zatoczka Parkingowa', 'Utwardzony Parking', 'Parking Solarny EV'],
+    upgradeCosts: [0, 2600, 5600],
+    levelPerks: [
+      'Mieści 4 auta gości. Każde zaparkowane auto przynosi opłatę postojową w ciągu dnia.',
+      'Mieści 7 aut, +40% wyższe wpływy z parkometru oraz +10% większy napływ ekip na Free Zonę.',
+      'Mieści 10 aut, +90% wyższe wpływy postojowe, +20% napływu na Free Zonę, wiata solarna EV i +0.04 oceny dziennie.'
+    ]
+  },
   parcel_std: {
     id: 'parcel_std',
     name: 'Parcela Standard',
