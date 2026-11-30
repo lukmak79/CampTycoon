@@ -499,13 +499,20 @@ export function openPrestigeModal(state: GameState): void {
   );
 }
 
-export function openSettingsModal(state: GameState): void {
+export function openSettingsModal(state: GameState, updateAvailable = false): void {
   const legacy = findLegacySave();
   const restoreLegacyBtn = legacy
     ? `<button type="button" class="btn-secondary w-full" data-action="restore-legacy">
          Przywróć zapis ze starszej wersji (Dzień ${legacy.state.day}, ${formatMoney(legacy.state.money)})
        </button>`
     : '';
+  const updateActionBtn = updateAvailable
+    ? `<button type="button" class="btn-accent w-full" data-action="apply-app-update">
+         ${iconSvg('sparkles', 'ui-icon-sm')} Zainstaluj nową wersję (Zapisz i odśwież)
+       </button>`
+    : `<button type="button" class="btn-secondary w-full" data-action="check-app-update">
+         ${iconSvg('sparkles', 'ui-icon-sm')} Sprawdź dostępność nowej wersji gry
+       </button>`;
 
   openModalDialog(
     'Ustawienia i zapis gry',
@@ -536,6 +543,8 @@ export function openSettingsModal(state: GameState): void {
       </div>
 
       <div class="stack-sm">
+        ${updateActionBtn}
+
         <button type="button" class="btn-primary w-full" data-action="export-save">
           Pobierz kopię zapisu (.json)
         </button>

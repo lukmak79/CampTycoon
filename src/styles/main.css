@@ -527,7 +527,59 @@ button:not(:disabled):active {
   color: #0b2415;
 }
 
-/* ================= BANNERS (Missions & Build Mode) ================= */
+/* ================= BANNERS (App Update, Missions & Build Mode) ================= */
+.update-banner {
+  flex-shrink: 0;
+  background: #132c1e;
+  color: #faf5e8;
+  border-block-end: 2px solid var(--accent-bg);
+  padding: 0.45rem 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  z-index: 22;
+}
+
+.update-banner-copy {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+}
+
+.update-banner-title {
+  display: block;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #fcd34d;
+  line-height: 1.25;
+}
+
+.update-banner-desc {
+  display: block;
+  font-size: 0.78rem;
+  color: #dbece1;
+  line-height: 1.3;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.update-dismiss-btn {
+  background: #1f3d2b;
+  color: #faf5e8;
+  border-color: #557e66;
+}
+
+.update-dismiss-btn:hover:not(:disabled) {
+  background: #294f38;
+}
+
 .mission-banner {
   flex-shrink: 0;
   background: var(--bg-subtle);

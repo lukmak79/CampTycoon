@@ -151,6 +151,22 @@
       </div>
     </header>
 
+    <!-- App Version Update Banner -->
+    <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
+      <div class="update-banner-copy">
+        <strong id="update-banner-title" class="update-banner-title">Dostępna jest nowa wersja gry!</strong>
+        <span id="update-banner-desc" class="update-banner-desc">Zapiszemy bieżący stan kempingu i wczytamy aktualizację.</span>
+      </div>
+      <div class="update-banner-actions">
+        <button type="button" id="btn-apply-update" class="btn-accent" data-action="apply-app-update">
+          Zapisz i odśwież
+        </button>
+        <button type="button" id="btn-dismiss-update" class="btn-secondary update-dismiss-btn" data-action="dismiss-app-update">
+          Później
+        </button>
+      </div>
+    </div>
+
     <!-- Mission Banner -->
     <div id="mission-bar" class="mission-banner">
       <button type="button" class="mission-open-btn" data-action="open-missions">

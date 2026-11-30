@@ -24,6 +24,7 @@ import {
   resetGameInStorage,
   saveGameToStorage
 } from '../src/engine/state';
+import { checkForAppUpdate } from '../src/engine/versionCheck';
 import type { BookingRequest, Tile } from '../src/engine/types';
 
 class MemoryStorage implements Storage {
@@ -437,5 +438,44 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     const dayRes = runEndOfDay(state, () => 0.5);
     expect(dayRes.toasts.some((t) => t.message.includes('Łukasz'))).toBe(true);
     expect(state.reviews[0].text).toContain('Łukasz');
+  });
+
+  it('detects new production builds from version.json while ignoring matching, dismissed, or offline responses', async () => {
+    const mockFetchNew = async () =>
+      ({
+        ok: true,
+        json: async () => ({ buildId: 'ffd580d-2000', builtAt: '2026-11-30T22:00:00Z' })
+      }) as Response;
+
+    // Different remote buildId -> signals update
+    const found = await checkForAppUpdate({
+      currentBuildId: '61051d7-1000',
+      fetcher: mockFetchNew
+    });
+    expect(found).toEqual({ hasUpdate: true, remoteBuildId: 'ffd580d-2000' });
+
+    // Identical buildId -> no update
+    const same = await checkForAppUpdate({
+      currentBuildId: 'ffd580d-2000',
+      fetcher: mockFetchNew
+    });
+    expect(same).toEqual({ hasUpdate: false, remoteBuildId: 'ffd580d-2000' });
+
+    // Dismissed buildId -> stays quiet until an even newer build arrives
+    const dismissed = await checkForAppUpdate({
+      currentBuildId: '61051d7-1000',
+      dismissedBuildId: 'ffd580d-2000',
+      fetcher: mockFetchNew
+    });
+    expect(dismissed).toEqual({ hasUpdate: false, remoteBuildId: 'ffd580d-2000' });
+
+    // Offline / network failure -> fails gracefully without throwing
+    const offline = await checkForAppUpdate({
+      currentBuildId: '61051d7-1000',
+      fetcher: async () => {
+        throw new Error('Network offline');
+      }
+    });
+    expect(offline).toEqual({ hasUpdate: false, remoteBuildId: null });
   });
 });

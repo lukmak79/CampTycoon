@@ -336,5 +336,32 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     const alpsState = createInitialState({ worldLevel: 5 });
     renderMap(alpsState, null);
     expect(document.getElementById('label-free-text')!.textContent).toBe('FREE VIP');
+
+    // Verify new-version notification banner: personalized title, dismiss ("Później"), and save+refresh ("Zapisz i odśwież")
+    const { getUpdateMonitorForTests } = await import('../src/main');
+    const { setReloadNavigatorForTests } = await import('../src/engine/versionCheck');
+    const updateBanner = document.getElementById('update-banner')!;
+    expect(updateBanner.hidden).toBe(true);
+
+    getUpdateMonitorForTests().simulateUpdateForUI('release-9999');
+    expect(updateBanner.hidden).toBe(false);
+    expect(document.getElementById('update-banner-title')!.textContent).toContain('Łukasz');
+
+    document.getElementById('btn-dismiss-update')!.click();
+    expect(updateBanner.hidden).toBe(true);
+
+    // Even after dismissing the top banner, Settings offers one-click install of the detected update
+    let navigatedToUrl = '';
+    setReloadNavigatorForTests((url) => {
+      navigatedToUrl = url;
+    });
+    document.getElementById('btn-settings-hud')!.click();
+    const installBtnInSettings = modal.querySelector<HTMLButtonElement>(
+      '[data-action="apply-app-update"]'
+    )!;
+    expect(installBtnInSettings).not.toBeNull();
+    installBtnInSettings.click();
+    expect(navigatedToUrl).toContain('_v=release-9999');
+    setReloadNavigatorForTests(null);
   });
 });

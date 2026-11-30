@@ -61,6 +61,12 @@ import type {
   StaffId,
   TabId
 } from './engine/types';
+import {
+  reloadToFreshBuild,
+  startAutoUpdateMonitor,
+  stripCacheBustParamFromUrl,
+  type UpdateMonitorHandle
+} from './engine/versionCheck';
 import { showToast, syncMapEveningState, updateHUD } from './render/hudRenderer';
 import { iconSvg } from './render/icons';
 import { renderMap, spawnFloatingPointText, spawnFloatingText } from './render/mapRenderer';
@@ -116,6 +122,48 @@ let gienioHideSec = 0;
 let lastGienioId = '';
 let lastBananaSummonDay = 0;
 let ambientTrafficSec = 20;
+let updateMonitor: UpdateMonitorHandle;
+
+export function getUpdateMonitorForTests(): UpdateMonitorHandle {
+  return updateMonitor;
+}
+
+function showUpdateBanner(remoteBuildId: string): void {
+  const banner = document.getElementById('update-banner');
+  if (!banner) return;
+  const titleEl = document.getElementById('update-banner-title');
+  if (titleEl && state) {
+    const cleanOwner = sanitizeOwnerName(state.ownerName);
+    titleEl.textContent = cleanOwner
+      ? `Dostępna jest nowa wersja gry, ${cleanOwner}!`
+      : 'Dostępna jest nowa wersja gry!';
+  }
+  banner.dataset.buildId = remoteBuildId;
+  const wasHidden = banner.hidden;
+  banner.hidden = false;
+  if (wasHidden && isUnlocked && state) {
+    playSound('click', state.soundEnabled);
+  }
+}
+
+async function handleManualUpdateCheck(): Promise<void> {
+  if (!updateMonitor) return;
+  const res = await updateMonitor.triggerCheck(true);
+  if (res.status === 'update_found') {
+    closeModalDialog();
+    showToast(
+      'Znaleziono nową wersję gry! Kliknij „Zapisz i odśwież” na pasku u góry.',
+      'success'
+    );
+  } else if (res.status === 'up_to_date') {
+    showToast(`Masz najnowszą wersję gry, ${getOwnerAddress(state)}!`, 'success');
+  } else {
+    showToast(
+      'Brak nowszej wersji lub gra działa w lokalnym trybie deweloperskim.',
+      'info'
+    );
+  }
+}
 
 function isMotionAllowed(): boolean {
   if (!state || !state.motionEnabled) return false;
@@ -495,7 +543,26 @@ function bindEvents(): void {
 
       case 'open-settings':
         playSound('click', state.soundEnabled);
-        openSettingsModal(state);
+        openSettingsModal(state, Boolean(updateMonitor?.getDetectedBuildId()));
+        break;
+
+      case 'apply-app-update':
+        playSound('cash', state.soundEnabled);
+        saveGameToStorage(state);
+        reloadToFreshBuild(updateMonitor?.getDetectedBuildId());
+        break;
+
+      case 'dismiss-app-update': {
+        playSound('click', state.soundEnabled);
+        updateMonitor?.dismissCurrentUpdate();
+        const banner = document.getElementById('update-banner');
+        if (banner) banner.hidden = true;
+        break;
+      }
+
+      case 'check-app-update':
+        playSound('click', state.soundEnabled);
+        void handleManualUpdateCheck();
         break;
 
       case 'open-missions':
@@ -856,7 +923,7 @@ function bindEvents(): void {
         state.soundEnabled = !state.soundEnabled;
         playSound('click', state.soundEnabled);
         saveGameToStorage(state);
-        openSettingsModal(state);
+        openSettingsModal(state, Boolean(updateMonitor?.getDetectedBuildId()));
         break;
       }
 
@@ -867,7 +934,7 @@ function bindEvents(): void {
         saveGameToStorage(state);
         const modal = document.getElementById('game-modal') as HTMLDialogElement | null;
         if (modal?.open && actionBtn.id !== 'btn-theme-hud') {
-          openSettingsModal(state);
+          openSettingsModal(state, Boolean(updateMonitor?.getDetectedBuildId()));
         }
         break;
       }
@@ -877,7 +944,7 @@ function bindEvents(): void {
         playSound('click', state.soundEnabled);
         updateHUD(state, gameSpeed, buildModeType, currentTab);
         saveGameToStorage(state);
-        openSettingsModal(state);
+        openSettingsModal(state, Boolean(updateMonitor?.getDetectedBuildId()));
         break;
       }
 
@@ -1272,6 +1339,7 @@ function gameLoop(now: number): void {
 /* ================= BOOTSTRAP ================= */
 
 function bootstrap(): void {
+  stripCacheBustParamFromUrl();
   const loaded = loadGameFromStorage();
   state = loaded.state;
   if (state.day === 1 && state.pendingBookings.length === 0) {
@@ -1284,6 +1352,9 @@ function bootstrap(): void {
   bindEvents();
   refreshAllUI();
   initWelcomeScreen();
+  updateMonitor = startAutoUpdateMonitor((remoteId) => {
+    showUpdateBanner(remoteId);
+  });
 
   // When rotating a tablet from landscape split-view (>=960px) to portrait (<960px),
   // automatically show the Map tab so the campground map never disappears behind an open panel.
