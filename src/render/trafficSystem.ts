@@ -1,5 +1,7 @@
 import { GRID_COLS } from '../config/constants';
+import { computeRoadRouteFromGate } from '../config/roadNetworks';
 import type { TrafficEvent } from '../engine/simulation';
+import type { BiomePalette } from '../engine/types';
 
 interface Point {
   x: number;
@@ -36,12 +38,19 @@ const CAR_COLORS = [
 let nextVehicleId = 1;
 const vehicles: ActiveVehicle[] = [];
 let barrierOpen = false;
+let activeBiomeId: BiomePalette['id'] = 'river';
 
-function buildArrivalWaypoints(targetTileIndex: number, fromLeft: boolean): Point[] {
+export function setActiveTrafficBiome(biomeId: BiomePalette['id']): void {
+  activeBiomeId = biomeId;
+}
+
+export function buildArrivalWaypoints(
+  targetTileIndex: number,
+  fromLeft: boolean,
+  biomeId: BiomePalette['id'] = activeBiomeId
+): Point[] {
   const r = Math.floor(targetTileIndex / GRID_COLS);
   const c = targetTileIndex % GRID_COLS;
-  const targetX = c * 100 + 50;
-  const targetY = r * 100 + 50;
 
   const roadEntry: Point[] = fromLeft
     ? [
@@ -65,47 +74,17 @@ function buildArrivalWaypoints(targetTileIndex: number, fromLeft: boolean): Poin
     ];
   }
 
-  const gateToSpine: Point[] = [
-    { x: 250, y: 712 },
-    { x: 250, y: 628 },
-    { x: 276, y: 602 },
-    { x: 298, y: 602 }
-  ];
-
-  if (c <= 1 && r <= 5) {
-    return [
-      ...roadEntry,
-      ...gateToSpine,
-      { x: 112, y: 602 },
-      { x: 98, y: 582 },
-      { x: 98, y: targetY },
-      { x: targetX, y: targetY }
-    ];
-  }
-
-  if (c >= 4) {
-    return [
-      ...roadEntry,
-      ...gateToSpine,
-      { x: 298, y: 445 },
-      { x: 435, y: 445 },
-      { x: targetX, y: targetY }
-    ];
-  }
-
-  return [
-    ...roadEntry,
-    ...gateToSpine,
-    { x: 298, y: targetY },
-    { x: targetX, y: targetY }
-  ];
+  const internalRoute = computeRoadRouteFromGate(biomeId, targetTileIndex);
+  return [...roadEntry, { x: 250, y: 712 }, ...internalRoute];
 }
 
-function buildDepartureWaypoints(targetTileIndex: number, exitRight: boolean): Point[] {
+export function buildDepartureWaypoints(
+  targetTileIndex: number,
+  exitRight: boolean,
+  biomeId: BiomePalette['id'] = activeBiomeId
+): Point[] {
   const r = Math.floor(targetTileIndex / GRID_COLS);
   const c = targetTileIndex % GRID_COLS;
-  const startX = c * 100 + 50;
-  const startY = r * 100 + 50;
 
   const roadExit: Point[] = exitRight
     ? [
@@ -126,28 +105,8 @@ function buildDepartureWaypoints(targetTileIndex: number, exitRight: boolean): P
     ];
   }
 
-  if (c <= 1 && r <= 5) {
-    return [
-      { x: startX, y: startY },
-      { x: 98, y: startY },
-      { x: 98, y: 582 },
-      { x: 118, y: 602 },
-      { x: 276, y: 602 },
-      { x: 250, y: 628 },
-      { x: 250, y: 710 },
-      ...roadExit
-    ];
-  }
-
-  return [
-    { x: startX, y: startY },
-    { x: 298, y: startY },
-    { x: 298, y: 602 },
-    { x: 276, y: 602 },
-    { x: 250, y: 628 },
-    { x: 250, y: 710 },
-    ...roadExit
-  ];
+  const internalReversed = [...computeRoadRouteFromGate(biomeId, targetTileIndex)].reverse();
+  return [...internalReversed, { x: 250, y: 710 }, ...roadExit];
 }
 
 export function enqueueTrafficEvents(events: TrafficEvent[], motionAllowed: boolean): void {

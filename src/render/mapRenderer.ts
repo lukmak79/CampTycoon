@@ -15,6 +15,7 @@ import {
   getBuildingSVG,
   getTreeSVG
 } from './svgSprites';
+import { setActiveTrafficBiome } from './trafficSystem';
 
 function describeTileForAssistiveTech(
   state: GameState,
@@ -137,6 +138,7 @@ function getZoneHeaderCoords(biomeId: string): {
 export function applyBiomeToMapSVG(state: GameState): void {
   const loc = getCurrentLocation(state);
   const b = loc.biome;
+  setActiveTrafficBiome(b.id);
 
   const stop0 = document.getElementById('river-stop-0');
   const stop1 = document.getElementById('river-stop-1');

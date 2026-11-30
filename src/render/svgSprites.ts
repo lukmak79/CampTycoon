@@ -1,3 +1,4 @@
+import { BIOME_ROAD_SEGMENTS } from '../config/roadNetworks';
 import { getFreeZoneCapacity } from '../engine/economy';
 import type {
   ActiveBooking,
@@ -37,80 +38,26 @@ export function getTreeSVG(seed: number, biome: BiomePalette): string {
 export function getBiomePathsSVG(biome: BiomePalette): string {
   const strokeOuter = biome.id === 'alps' ? '#94a3b8' : '#c3b18a';
   const strokeInner = biome.id === 'alps' ? '#e2e8f0' : '#e5d7b8';
+  const segments = BIOME_ROAD_SEGMENTS[biome.id] || BIOME_ROAD_SEGMENTS.river;
 
-  if (biome.id === 'lake') {
-    // Masurian peninsula winding marina lane
-    const paths = `
-      <path d="M 250,705 L 250,602 L 150,602 Q 98,602 98,552 L 98,255 Q 98,205 148,205 L 360,205 L 435,245" />
-      <path d="M 250,602 L 350,602 Q 395,602 395,550 L 395,355 L 480,355" />
-      <path d="M 250,664 L 175,664" />
-    `;
-    return `
-      <g fill="none" stroke="${strokeOuter}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-      <g fill="none" stroke="${strokeInner}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-    `;
-  }
+  // Render exact road segments from BIOME_ROAD_SEGMENTS plus small reception spur
+  const linesSVG =
+    segments
+      .map((s) => `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" />`)
+      .join('') + '<line x1="250" y1="664" x2="175" y2="664" />';
 
-  if (biome.id === 'baltic') {
-    // Horizontal coastal promenade at y=300 + wooden beach boardwalk ramps
-    const paths = `
-      <path d="M 250,705 L 250,302" />
-      <path d="M 55,302 L 545,302" />
-      <path d="M 95,502 L 505,502" />
-      <path d="M 250,664 L 175,664" />
-    `;
-    const boardwalks = `
-      <g fill="#a16b3b" stroke="#694522" stroke-width="1.2">
-        <rect x="186" y="96" width="24" height="58" rx="2"/>
-        <rect x="390" y="96" width="24" height="58" rx="2"/>
-      </g>
-    `;
-    return `
-      <g fill="none" stroke="${strokeOuter}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-      <g fill="none" stroke="${strokeInner}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-      ${boardwalks}
-    `;
-  }
+  const boardwalks =
+    biome.id === 'baltic'
+      ? `<g fill="#a16b3b" stroke="#694522" stroke-width="1.2">
+           <rect x="186" y="96" width="24" height="58" rx="2"/>
+           <rect x="390" y="96" width="24" height="58" rx="2"/>
+         </g>`
+      : '';
 
-  if (biome.id === 'mountains') {
-    // Bieszczady trails on west bank + crossing the rustic log bridge at (2,3) & southern trail at y=450
-    const paths = `
-      <path d="M 250,705 L 250,252 L 455,252" />
-      <path d="M 250,585 L 105,585 L 105,252 L 250,252" />
-      <path d="M 250,450 L 495,450" />
-      <path d="M 250,664 L 175,664" />
-    `;
-    return `
-      <g fill="none" stroke="${strokeOuter}" stroke-width="23" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-      <g fill="none" stroke="${strokeInner}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-    `;
-  }
-
-  if (biome.id === 'alps') {
-    // Crisp paved Alpine VIP peninsula boulevard
-    const paths = `
-      <path d="M 250,705 L 250,198" />
-      <path d="M 148,198 L 448,198 L 448,355" />
-      <path d="M 148,198 L 148,555 L 352,555" />
-      <path d="M 250,445 L 495,445" />
-      <path d="M 250,664 L 175,664" />
-    `;
-    return `
-      <g fill="none" stroke="${strokeOuter}" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-      <g fill="none" stroke="${strokeInner}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
-    `;
-  }
-
-  // Default Lv 1 Dolina Rzeki classic loop
-  const riverPaths = `
-    <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,136" />
-    <path d="M 250,664 L 185,664 Q 162,664 162,642" />
-    <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" />
-    <path d="M 298,445 L 435,445 Q 485,445 505,410" />
-  `;
   return `
-    <g fill="none" stroke="${strokeOuter}" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">${riverPaths}</g>
-    <g fill="none" stroke="${strokeInner}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">${riverPaths}</g>
+    <g fill="none" stroke="${strokeOuter}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">${linesSVG}</g>
+    <g fill="none" stroke="${strokeInner}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">${linesSVG}</g>
+    ${boardwalks}
   `;
 }
 

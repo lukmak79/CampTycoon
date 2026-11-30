@@ -3,6 +3,7 @@ import { LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/constants';
 import { RANDOM_EVENT_IDS, resolveRandomEvent } from '../src/config/eventsAndReviews';
 import { GIENIO_PRANK_IDS, resolveGienioPrank } from '../src/config/gienio';
 import { LOCATIONS } from '../src/config/locations';
+import { computeRoadRouteFromGate, isSegmentOnBiomeRoad } from '../src/config/roadNetworks';
 import { acceptBookingObject } from '../src/engine/bookings';
 import {
   calculateBookingFinancials,
@@ -298,6 +299,39 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
       }
       if (t.building?.type === 'free_meadow') {
         expect(t.zone).toBe('free');
+      }
+    }
+  });
+
+  it('routes vehicles strictly along drawn roads (zero grass crossing) for every parcel tile across all 5 levels', () => {
+    for (const loc of LOCATIONS) {
+      const s = createInitialState({ worldLevel: loc.level });
+      const parcelZoneTiles = s.grid.filter((t) => t.zone === 'parcel' && t.r >= 1 && t.r <= 6);
+
+      for (const tile of parcelZoneTiles) {
+        // Parking (6,2) has its own dedicated apron route
+        if (tile.r === 6 && tile.c === 2) continue;
+
+        const route = computeRoadRouteFromGate(loc.biome.id, tile.index);
+        expect(route.length).toBeGreaterThanOrEqual(2);
+
+        // Every segment up to the roadside curb must lie 100% on a drawn road segment
+        for (let i = 0; i < route.length - 2; i++) {
+          expect(
+            isSegmentOnBiomeRoad(loc.biome.id, route[i], route[i + 1]),
+            `Level ${loc.level} (${loc.biome.id}) tile (${tile.r},${tile.c}) segment ${i} off-road`
+          ).toBe(true);
+        }
+
+        // Final curb-to-pad turn must be <= 50px (directly from adjacent road edge into this tile) and orthogonal
+        const curb = route[route.length - 2];
+        const pad = route[route.length - 1];
+        const pullInDist = Math.hypot(pad.x - curb.x, pad.y - curb.y);
+        expect(
+          pullInDist,
+          `Level ${loc.level} (${loc.biome.id}) tile (${tile.r},${tile.c}) curb (${curb.x},${curb.y}) -> pad (${pad.x},${pad.y}) too far`
+        ).toBeLessThanOrEqual(50.5);
+        expect(Math.abs(pad.x - curb.x) < 0.5 || Math.abs(pad.y - curb.y) < 0.5).toBe(true);
       }
     }
   });
