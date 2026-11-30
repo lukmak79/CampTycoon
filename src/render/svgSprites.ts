@@ -34,182 +34,265 @@ export function getTreeSVG(seed: number, biome: BiomePalette): string {
   `;
 }
 
-export function getBiomeShoreAndBoatSVG(biome: BiomePalette): string {
-  let boat = '';
-  if (biome.boatVariant === 'kayak') {
-    boat = `
-      <g class="svg-boat" filter="url(#softShadow)">
-        <ellipse cx="428" cy="48" rx="22" ry="7" fill="#ea580c" stroke="#9a3412" stroke-width="1.4"/>
-        <ellipse cx="428" cy="48" rx="10" ry="3.8" fill="#431407"/>
-        <line x1="421" y1="36" x2="435" y2="60" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
-      </g>
-    `;
-  } else if (biome.boatVariant === 'sailboat') {
-    boat = `
-      <g class="svg-boat" filter="url(#softShadow)">
-        <path d="M 406,54 L 452,54 L 444,64 L 414,64 Z" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
-        <polygon points="429,18 429,51 448,51" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-        <polygon points="426,24 426,51 412,51" fill="#fde68a"/>
-      </g>
-    `;
-  } else if (biome.boatVariant === 'cutter') {
-    boat = `
-      <g class="svg-boat" filter="url(#softShadow)">
-        <path d="M 404,50 L 454,50 L 446,62 L 410,62 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4"/>
-        <rect x="418" y="38" width="16" height="12" rx="2" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
-      </g>
-    `;
-  } else if (biome.boatVariant === 'raft') {
-    boat = `
-      <g class="svg-boat" filter="url(#softShadow)">
-        <rect x="408" y="42" width="40" height="16" rx="8" fill="#f59e0b" stroke="#92400e" stroke-width="1.6"/>
-        <rect x="414" y="46" width="28" height="8" rx="4" fill="#fde68a"/>
-      </g>
-    `;
-  } else {
-    boat = `
-      <g class="svg-boat" filter="url(#softShadow)">
-        <path d="M 398,50 L 458,50 L 448,62 L 408,62 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
-        <path d="M 412,42 L 440,42 L 446,50 L 410,50 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1"/>
-      </g>
-    `;
-  }
-
-  let shoreDetails = '';
-  if (biome.shoreFeature === 'windbreaks') {
-    // Polish Baltic beach windbreaks (parawany)
-    shoreDetails = `
-      <g stroke-width="2.5" stroke-linecap="round">
-        <path d="M 118,95 Q 134,88 150,96" fill="none" stroke="#ef4444"/>
-        <path d="M 124,93 Q 134,89 144,94" fill="none" stroke="#fef08a"/>
-        <path d="M 510,96 Q 528,89 546,97" fill="none" stroke="#0284c7"/>
-        <circle cx="164" cy="96" r="6" fill="#f97316" stroke="#ffffff" stroke-width="1"/>
-      </g>
-    `;
-  } else if (biome.shoreFeature === 'boulders') {
-    shoreDetails = `
-      <g fill="#78716c" stroke="#44403c" stroke-width="1">
-        <ellipse cx="122" cy="96" rx="11" ry="6.5"/>
-        <ellipse cx="138" cy="100" rx="7" ry="4.5" fill="#a8a29e"/>
-        <ellipse cx="520" cy="96" rx="12" ry="7"/>
-        <ellipse cx="538" cy="99" rx="8" ry="5" fill="#a8a29e"/>
-      </g>
-    `;
-  } else if (biome.shoreFeature === 'peaks') {
-    shoreDetails = `
-      <g opacity="0.92">
-        <polygon points="96,26 118,4 140,26" fill="#cbd5e1"/>
-        <polygon points="110,12 118,4 126,12" fill="#ffffff"/>
-        <polygon points="128,28 154,2 180,28" fill="#94a3b8"/>
-        <polygon points="145,11 154,2 163,11" fill="#ffffff"/>
-        <ellipse cx="525" cy="97" rx="10" ry="5.5" fill="#94a3b8"/>
-      </g>
-    `;
-  } else if (biome.shoreFeature === 'marina') {
-    shoreDetails = `
-      <g>
-        <rect x="314" y="56" width="24" height="8" rx="2" fill="#9c6b3b" stroke="#694522" stroke-width="1.2"/>
-        <circle cx="148" cy="97" r="6" fill="#3f7d43"/>
-        <circle cx="158" cy="100" r="5" fill="#4d8f4f"/>
-        <circle cx="538" cy="96" r="6.5" fill="#3f7d43"/>
-      </g>
-    `;
-  } else {
-    shoreDetails = `
-      <g>
-        <ellipse cx="122" cy="98" rx="6" ry="4" fill="#9ca3af"/>
-        <ellipse cx="131" cy="102" rx="4" ry="3" fill="#b4b9c2"/>
-        <ellipse cx="515" cy="99" rx="7" ry="4.5" fill="#9ca3af"/>
-        <g fill="#3f7d43">
-          <circle cx="152" cy="96" r="6"/><circle cx="162" cy="100" r="5"/><circle cx="146" cy="101" r="4.5"/>
-          <circle cx="545" cy="94" r="6.5"/><circle cx="556" cy="97" r="5"/><circle cx="536" cy="98" r="4.5"/>
-        </g>
-      </g>
-    `;
-  }
-
-  return `${boat}${shoreDetails}`;
-}
-
-export function getInlandWaterTileSVG(r: number, c: number, biome: BiomePalette): string {
-  const [w0, w1, w2] = biome.waterStops;
-  const [s0, s1] = biome.shoreStops;
+export function getBiomePathsSVG(biome: BiomePalette): string {
+  const strokeOuter = biome.id === 'alps' ? '#94a3b8' : '#c3b18a';
+  const strokeInner = biome.id === 'alps' ? '#e2e8f0' : '#e5d7b8';
 
   if (biome.id === 'lake') {
-    // Masurian sailboat cove at (1,2) and (1,3)
-    const isLeft = c === 2;
-    const extras = isLeft
-      ? `<g class="svg-boat" filter="url(#softShadow)">
-           <ellipse cx="56" cy="48" rx="18" ry="8" fill="#f8fafc" stroke="#334155" stroke-width="1.3"/>
-           <polygon points="56,22 56,46 70,46" fill="#fef08a" stroke="#ca8a04" stroke-width="0.9"/>
-         </g>`
-      : `<rect x="64" y="26" width="22" height="8" rx="2" fill="#9c6b3b" stroke="#694522" stroke-width="1.2"/>
-         <circle cx="24" cy="76" r="5" fill="#3f7d43"/>
-         <circle cx="32" cy="80" r="4" fill="#4d8f4f"/>`;
+    // Masurian peninsula winding marina lane
+    const paths = `
+      <path d="M 250,705 L 250,602 L 150,602 Q 98,602 98,552 L 98,255 Q 98,205 148,205 L 360,205 L 435,245" />
+      <path d="M 250,602 L 350,602 Q 395,602 395,550 L 395,355 L 480,355" />
+      <path d="M 250,664 L 175,664" />
+    `;
     return `
-      <g>
-        <path d="M 4,-8 L 96,-8 L 94,76 Q 50,94 6,76 Z" fill="${s0}" stroke="${s1}" stroke-width="2"/>
-        <path d="M 10,-8 L 90,-8 L 86,66 Q 50,82 14,66 Z" fill="${w1}"/>
-        <path d="M 18,28 Q 50,40 82,28" fill="none" stroke="${biome.foamColor}" stroke-width="2.2" opacity="0.7"/>
-        ${extras}
+      <g fill="none" stroke="${strokeOuter}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      <g fill="none" stroke="${strokeInner}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+    `;
+  }
+
+  if (biome.id === 'baltic') {
+    // Horizontal coastal promenade at y=300 + wooden beach boardwalk ramps
+    const paths = `
+      <path d="M 250,705 L 250,302" />
+      <path d="M 55,302 L 545,302" />
+      <path d="M 95,502 L 505,502" />
+      <path d="M 250,664 L 175,664" />
+    `;
+    const boardwalks = `
+      <g fill="#a16b3b" stroke="#694522" stroke-width="1.2">
+        <rect x="186" y="96" width="24" height="58" rx="2"/>
+        <rect x="390" y="96" width="24" height="58" rx="2"/>
+      </g>
+    `;
+    return `
+      <g fill="none" stroke="${strokeOuter}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      <g fill="none" stroke="${strokeInner}" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      ${boardwalks}
+    `;
+  }
+
+  if (biome.id === 'mountains') {
+    // Bieszczady trails on west bank + crossing the rustic log bridge at (2,3) & southern trail at y=450
+    const paths = `
+      <path d="M 250,705 L 250,252 L 455,252" />
+      <path d="M 250,585 L 105,585 L 105,252 L 250,252" />
+      <path d="M 250,450 L 495,450" />
+      <path d="M 250,664 L 175,664" />
+    `;
+    return `
+      <g fill="none" stroke="${strokeOuter}" stroke-width="23" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      <g fill="none" stroke="${strokeInner}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+    `;
+  }
+
+  if (biome.id === 'alps') {
+    // Crisp paved Alpine VIP peninsula boulevard
+    const paths = `
+      <path d="M 250,705 L 250,198" />
+      <path d="M 148,198 L 448,198 L 448,355" />
+      <path d="M 148,198 L 148,555 L 352,555" />
+      <path d="M 250,445 L 495,445" />
+      <path d="M 250,664 L 175,664" />
+    `;
+    return `
+      <g fill="none" stroke="${strokeOuter}" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      <g fill="none" stroke="${strokeInner}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+    `;
+  }
+
+  // Default Lv 1 Dolina Rzeki classic loop
+  const riverPaths = `
+    <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,136" />
+    <path d="M 250,664 L 185,664 Q 162,664 162,642" />
+    <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" />
+    <path d="M 298,445 L 435,445 Q 485,445 505,410" />
+  `;
+  return `
+    <g fill="none" stroke="${strokeOuter}" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">${riverPaths}</g>
+    <g fill="none" stroke="${strokeInner}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">${riverPaths}</g>
+  `;
+}
+
+export function getBiomeWaterSceneSVG(biome: BiomePalette): string {
+  const f = biome.foamColor;
+
+  if (biome.id === 'lake') {
+    // Lv 2 Kraina Mazur: L-shaped Lake wrapping North (r=0) AND East Bay ((1,4), (1,5), (2,5)) with T-Marina Pier!
+    return `
+      <path d="M 0,0 L 600,0 L 600,304 L 504,304 Q 486,302 486,274 L 486,208 L 414,208 Q 392,208 392,182 L 392,106 Q 270,118 140,102 Q 60,94 0,104 Z" fill="url(#sandGrad)" />
+      <path d="M 0,0 L 600,0 L 600,290 L 516,290 Q 504,288 504,268 L 504,192 L 424,192 Q 406,192 406,170 L 406,90 Q 270,102 140,86 Q 60,78 0,88 Z" fill="url(#riverGrad)" />
+      <path d="M 0,83 Q 60,74 140,82 Q 270,97 410,85 L 410,168 Q 410,186 430,186 L 509,186 L 509,266 Q 509,284 528,284 L 600,284" fill="none" stroke="${f}" stroke-width="3.5" opacity="0.75" />
+
+      <g class="svg-wave-1" stroke="#e0f7ff" stroke-width="2" fill="none" stroke-linecap="round">
+        <path d="M 95,34 Q 115,28 135,34 T 175,34" />
+        <path d="M 455,120 Q 475,114 495,120 T 535,120" />
+        <path d="M 528,236 Q 548,230 568,236" />
+      </g>
+
+      <!-- Big Wooden T-Shaped Yacht Marina Pier -->
+      <g filter="url(#softShadow)">
+        <rect x="386" y="138" width="92" height="20" rx="3" fill="#9c6b3b" stroke="#5c3a1c" stroke-width="1.5"/>
+        <rect x="466" y="108" width="20" height="80" rx="3" fill="#9c6b3b" stroke="#5c3a1c" stroke-width="1.5"/>
+        <circle cx="476" cy="116" r="4" fill="#fde047" stroke="#78350f" stroke-width="1"/>
+        <circle cx="476" cy="180" r="4" fill="#fde047" stroke="#78350f" stroke-width="1"/>
+      </g>
+
+      <!-- Sailboats in Lake & Marina Bay -->
+      <g class="svg-boat" filter="url(#softShadow)">
+        <path d="M 286,52 L 334,52 L 326,63 L 294,63 Z" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
+        <polygon points="310,16 310,49 330,49" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <polygon points="307,22 307,49 292,49" fill="#fde68a"/>
+      </g>
+      <g class="svg-boat" filter="url(#softShadow)">
+        <path d="M 518,144 L 564,144 L 556,155 L 526,155 Z" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
+        <polygon points="541,110 541,141 559,141" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <polygon points="538,116 538,141 524,141" fill="#fb923c"/>
+      </g>
+
+      <!-- Masurian Reed Clusters -->
+      <g fill="#3f7d43">
+        <circle cx="422" cy="196" r="6"/><circle cx="432" cy="199" r="5"/>
+        <circle cx="512" cy="292" r="6.5"/><circle cx="524" cy="295" r="5"/>
       </g>
     `;
   }
 
   if (biome.id === 'baltic') {
-    // Wide Baltic beach lagoon & Lifeguard Tower at (1,4) and (1,5)
-    const isTower = c === 5;
-    const feature = isTower
-      ? `<g filter="url(#softShadow)">
-           <line x1="56" y1="84" x2="62" y2="54" stroke="#f8fafc" stroke-width="2.6"/>
-           <line x1="82" y1="84" x2="76" y2="54" stroke="#f8fafc" stroke-width="2.6"/>
-           <rect x="56" y="42" width="26" height="15" rx="2.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
-           <polygon points="53,42 69,32 85,42" fill="#f8fafc" stroke="#dc2626" stroke-width="1.2"/>
-         </g>`
-      : `<g>
-           <path d="M 22,78 Q 42,68 62,79" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
-           <circle cx="74" cy="74" r="9" fill="#0284c7" stroke="#ffffff" stroke-width="1.4"/>
-         </g>`;
+    // Lv 3 Wybrzeże Bałtyku: Wide golden sandy beach crescent + coves at (1,0) and (1,5), Lighthouse & Lifeguard Tower!
     return `
-      <g>
-        <path d="M 0,-8 L 100,-8 L 100,88 Q 52,98 4,82 Z" fill="${s0}"/>
-        <path d="M 4,-8 L 100,-8 L 100,56 Q 52,68 10,50 Z" fill="${w2}"/>
-        <path d="M 12,46 Q 52,60 96,50" fill="none" stroke="${biome.foamColor}" stroke-width="3" opacity="0.85"/>
-        ${feature}
+      <path d="M 0,0 L 600,0 L 600,202 L 504,202 Q 488,200 488,132 Q 300,148 112,132 Q 112,200 96,202 L 0,202 Z" fill="url(#sandGrad)" />
+      <path d="M 0,0 L 600,0 L 600,168 L 512,168 Q 496,165 496,92 Q 300,108 104,92 Q 104,165 88,168 L 0,168 Z" fill="url(#riverGrad)" />
+      <path d="M 0,160 L 84,160 Q 100,156 100,86 Q 300,102 500,86 Q 500,156 516,160 L 600,160" fill="none" stroke="${f}" stroke-width="4" opacity="0.88" />
+
+      <g class="svg-wave-1" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round">
+        <path d="M 140,42 Q 165,34 190,42 T 240,42" />
+        <path d="M 350,36 Q 375,28 400,36 T 450,36" />
+      </g>
+
+      <!-- Red-and-White Striped Baltic Lighthouse on West Headland (1,0) -->
+      <g filter="url(#dropShadow)">
+        <ellipse cx="46" cy="176" rx="32" ry="14" fill="#d6c59a" stroke="#b5a173" stroke-width="1.4"/>
+        <polygon points="36,174 41,112 51,112 56,174" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.3"/>
+        <polygon points="38,154 39.5,134 52.5,134 54,154" fill="#ffffff"/>
+        <rect x="38" y="102" width="16" height="10" rx="2" fill="#fde047" stroke="#78350f" stroke-width="1.2"/>
+        <polygon points="35,102 46,91 57,102" fill="#7f1d1d"/>
+      </g>
+
+      <!-- Lifeguard Tower on East Cove (1,5) -->
+      <g filter="url(#softShadow)">
+        <line x1="538" y1="190" x2="545" y2="152" stroke="#f8fafc" stroke-width="2.8"/>
+        <line x1="570" y1="190" x2="563" y2="152" stroke="#f8fafc" stroke-width="2.8"/>
+        <rect x="537" y="136" width="34" height="18" rx="3" fill="#dc2626" stroke="#ffffff" stroke-width="1.6"/>
+        <polygon points="533,136 554,124 575,136" fill="#ffffff" stroke="#dc2626" stroke-width="1.3"/>
+      </g>
+
+      <!-- Fishing Cutter & Colorful Polish Beach Windbreaks (Parawany) -->
+      <g class="svg-boat" filter="url(#softShadow)">
+        <path d="M 412,52 L 464,52 L 455,65 L 419,65 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4"/>
+        <rect x="427" y="39" width="17" height="13" rx="2" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+      </g>
+      <g stroke-width="3" stroke-linecap="round">
+        <path d="M 132,114 Q 152,105 172,115" fill="none" stroke="#ef4444"/>
+        <path d="M 252,120 Q 274,111 296,121" fill="none" stroke="#0284c7"/>
+        <path d="M 432,116 Q 452,107 472,117" fill="none" stroke="#eab308"/>
       </g>
     `;
   }
 
   if (biome.id === 'mountains') {
-    // Bieszczady rocky mountain stream along column 0 (r=1, r=2) with timber footbridge on r=2
-    const bridge =
-      r === 2
-        ? `<g filter="url(#softShadow)">
-             <rect x="14" y="38" width="66" height="18" rx="3" fill="#9c6b3b" stroke="#5c3a1c" stroke-width="1.5"/>
-             <line x1="26" y1="38" x2="26" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
-             <line x1="46" y1="38" x2="46" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
-             <line x1="66" y1="38" x2="66" y2="56" stroke="#5c3a1c" stroke-width="1.3"/>
-           </g>`
-        : '';
+    // Lv 4 Bieszczadzka Dzicz: Rocky Mountain Ridge & Winding Torrent down the CENTER ((1,3),(2,3),(3,3)) + Log Bridge!
     return `
-      <g>
-        <path d="M 8,-8 L 82,-8 Q 92,48 74,94 L 12,94 Q 4,48 8,-8 Z" fill="${s0}"/>
-        <path d="M 18,-8 L 70,-8 Q 80,48 62,94 L 22,94 Q 12,48 18,-8 Z" fill="${w1}"/>
-        <path d="M 38,6 Q 48,46 36,86" fill="none" stroke="${biome.foamColor}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
-        <ellipse cx="18" cy="26" rx="9" ry="6" fill="#78716c" stroke="#44403c" stroke-width="1"/>
-        <ellipse cx="74" cy="72" rx="10" ry="6.5" fill="#78716c" stroke="#44403c" stroke-width="1"/>
-        ${bridge}
+      <!-- Northern Rocky Escarpment + Central Stream Bed -->
+      <path d="M 0,0 L 600,0 L 600,98 L 396,98 C 402,175 388,245 394,325 L 390,394 Q 350,404 310,394 L 306,325 C 312,245 298,175 304,98 L 0,98 Z" fill="url(#sandGrad)" />
+      <path d="M 0,0 L 600,0 L 600,82 L 382,82 C 388,170 374,245 380,325 L 376,386 Q 350,395 324,386 L 320,325 C 326,245 312,170 318,82 L 0,82 Z" fill="url(#riverGrad)" />
+
+      <!-- Whitewater Foam Cascades down the Central Stream -->
+      <path d="M 350,68 C 358,145 340,215 352,295 C 358,335 346,365 350,382" fill="none" stroke="${f}" stroke-width="4" stroke-dasharray="16 10" stroke-linecap="round" opacity="0.88" />
+      <path d="M 0,76 Q 150,86 318,76 M 382,76 Q 490,86 600,76" fill="none" stroke="${f}" stroke-width="3" opacity="0.7" />
+
+      <!-- Mossy River Boulders -->
+      <g fill="#78716c" stroke="#44403c" stroke-width="1.2">
+        <ellipse cx="312" cy="142" rx="11" ry="7"/>
+        <ellipse cx="388" cy="184" rx="12" ry="7.5"/>
+        <ellipse cx="314" cy="336" rx="12" ry="7"/>
+        <ellipse cx="386" cy="358" rx="10" ry="6.5"/>
+        <ellipse cx="350" cy="392" rx="34" ry="8" fill="#57534e"/>
+      </g>
+
+      <!-- Wide Timber Log Bridge across (2,3) connecting West Parcels & East Wilderness -->
+      <g filter="url(#dropShadow)">
+        <rect x="294" y="232" width="112" height="38" rx="4" fill="#9c6b3b" stroke="#4a2e14" stroke-width="2"/>
+        <line x1="312" y1="232" x2="312" y2="270" stroke="#5c3a1c" stroke-width="1.6"/>
+        <line x1="331" y1="232" x2="331" y2="270" stroke="#5c3a1c" stroke-width="1.6"/>
+        <line x1="350" y1="232" x2="350" y2="270" stroke="#5c3a1c" stroke-width="1.6"/>
+        <line x1="369" y1="232" x2="369" y2="270" stroke="#5c3a1c" stroke-width="1.6"/>
+        <line x1="388" y1="232" x2="388" y2="270" stroke="#5c3a1c" stroke-width="1.6"/>
+        <rect x="294" y="229" width="112" height="5" rx="2" fill="#6b4420"/>
+        <rect x="294" y="268" width="112" height="5" rx="2" fill="#6b4420"/>
+      </g>
+
+      <!-- Mountain Raft at Top -->
+      <g class="svg-boat" filter="url(#softShadow)">
+        <rect x="438" y="36" width="42" height="17" rx="8" fill="#f59e0b" stroke="#92400e" stroke-width="1.6"/>
+        <rect x="444" y="40" width="30" height="9" rx="4" fill="#fde68a"/>
       </g>
     `;
   }
 
-  // Alpine twin glacial fjord inlets at (1,0) and (1,5)
+  if (biome.id === 'alps') {
+    // Lv 5 Alpy VIP Resort: Deep U-shaped Glacial Fjord framing BOTH West ((1,0),(2,0)) & East ((1,5),(2,5)) + Snow Peaks!
+    return `
+      <!-- Stone Retaining Quay &Twin Fjord Arms -->
+      <path d="M 0,0 L 600,0 L 600,298 L 512,298 Q 498,296 498,274 L 498,102 L 102,102 L 102,274 Q 102,296 88,298 L 0,298 Z" fill="url(#sandGrad)" stroke="#94a3b8" stroke-width="2" />
+      <path d="M 0,0 L 600,0 L 600,284 L 520,284 Q 508,282 508,264 L 508,88 L 92,88 L 92,264 Q 92,282 80,284 L 0,284 Z" fill="url(#riverGrad)" />
+      <path d="M 0,278 L 78,278 Q 88,276 88,260 L 88,83 L 512,83 L 512,260 Q 512,276 522,278 L 600,278" fill="none" stroke="${f}" stroke-width="3.2" opacity="0.85" />
+
+      <!-- Snow-Capped Alpine Peaks Horizon -->
+      <g opacity="0.94">
+        <polygon points="88,30 116,3 144,30" fill="#cbd5e1"/>
+        <polygon points="106,13 116,3 126,13" fill="#ffffff"/>
+        <polygon points="130,32 162,2 194,32" fill="#94a3b8"/>
+        <polygon points="150,13 162,2 174,13" fill="#ffffff"/>
+        <polygon points="430,30 460,4 490,30" fill="#cbd5e1"/>
+        <polygon points="449,14 460,4 471,14" fill="#ffffff"/>
+      </g>
+
+      <!-- VIP Motor Yacht & Panoramic Fjord Decks -->
+      <g class="svg-boat" filter="url(#softShadow)">
+        <path d="M 336,44 L 398,44 L 388,57 L 346,57 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
+        <path d="M 350,35 L 380,35 L 386,44 L 348,44 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1"/>
+      </g>
+      <g filter="url(#softShadow)">
+        <rect x="282" y="64" width="36" height="40" rx="3" fill="#9c6b3b" stroke="#5c3a1c" stroke-width="1.5"/>
+      </g>
+    `;
+  }
+
+  // Default Lv 1 Dolina Rzeki
   return `
-    <g>
-      <path d="M 4,-8 L 96,-8 L 90,82 Q 50,96 10,82 Z" fill="${s0}" stroke="${s1}" stroke-width="1.8"/>
-      <path d="M 12,-8 L 88,-8 L 82,70 Q 50,84 18,70 Z" fill="${w0}"/>
-      <path d="M 20,-4 L 80,-4 L 74,56 Q 50,68 26,56 Z" fill="${w2}" opacity="0.82"/>
-      <ellipse cx="${c === 0 ? 78 : 22}" cy="78" rx="11" ry="6" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+    <path d="M 0,0 L 600,0 L 600,108 Q 520,122 440,104 Q 350,86 260,108 Q 160,126 70,104 Q 30,94 0,102 Z" fill="url(#sandGrad)" />
+    <path d="M 0,0 L 600,0 L 600,88 Q 520,102 440,86 Q 350,70 260,89 Q 160,106 70,86 Q 30,78 0,84 Z" fill="url(#riverGrad)" />
+    <path d="M 0,80 Q 30,74 70,82 Q 160,101 260,85 Q 350,66 440,82 Q 520,97 600,83" fill="none" stroke="${f}" stroke-width="3.5" opacity="0.68" />
+
+    <g class="svg-wave-1" stroke="#e0f7ff" stroke-width="2" fill="none" stroke-linecap="round">
+      <path d="M 90,32 Q 110,26 130,32 T 170,32" />
+      <path d="M 320,24 Q 340,18 360,24 T 400,24" />
+      <path d="M 480,52 Q 500,46 520,52 T 560,52" />
+    </g>
+
+    <g filter="url(#softShadow)">
+      <rect x="338" y="48" width="32" height="58" rx="3" fill="#9c6b3b" stroke="#694522" stroke-width="1.5" />
+      <line x1="339" y1="60" x2="369" y2="60" stroke="#694522" stroke-width="1.2" />
+      <line x1="339" y1="72" x2="369" y2="72" stroke="#694522" stroke-width="1.2" />
+      <line x1="339" y1="84" x2="369" y2="84" stroke="#694522" stroke-width="1.2" />
+      <line x1="339" y1="96" x2="369" y2="96" stroke="#694522" stroke-width="1.2" />
+    </g>
+
+    <g class="svg-boat" filter="url(#softShadow)">
+      <ellipse cx="428" cy="48" rx="22" ry="7" fill="#ea580c" stroke="#9a3412" stroke-width="1.4"/>
+      <ellipse cx="428" cy="48" rx="10" ry="3.8" fill="#431407"/>
+      <line x1="421" y1="36" x2="435" y2="60" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
     </g>
   `;
 }

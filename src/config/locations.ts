@@ -15,11 +15,18 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.0,
     priceStrictness: 1.0,
     startMoney: 8500,
-    freeZoneStartCol: 4,
-    layoutSummary: 'Klasyczne zakole rzeki (4 kolumny parceli, 2 kolumny łąki, 7 drzew)',
+    layoutSummary: 'Rzeka na północy, klasyczny podział lewo/prawo (Parcele po lewej, łąka po prawej)',
     perkTitle: 'Osłonięta dolina',
     perkDesc: 'Deszcz o 40% rzadziej płoszy namiotowiczów, a wycinka drzew i naprawy są najtańsze.',
     waterTiles: [],
+    freeTiles: [
+      [1, 4], [1, 5],
+      [2, 4], [2, 5],
+      [3, 4], [3, 5],
+      [4, 4], [4, 5],
+      [5, 4], [5, 5],
+      [6, 4], [6, 5]
+    ],
     treeTiles: [
       [1, 0],
       [1, 3],
@@ -37,7 +44,7 @@ export const LOCATIONS: LocationDef[] = [
       { r: 2, c: 4, campers: 2 },
       { r: 3, c: 4, campers: 1 }
     ],
-    desc: 'Przyjazny kemping startowy nad spokojną rzeką. Zbalansowany układ 4+2 i łagodna pogoda pozwalają swobodnie rozwinąć pole.',
+    desc: 'Przyjazny kemping startowy nad spokojną rzeką. Prosty układ i łagodna pogoda pozwalają swobodnie rozwinąć pierwsze pole.',
     biome: {
       id: 'river',
       waterStops: ['#1d6d91', '#2e95ba', '#53b8d6'],
@@ -57,7 +64,7 @@ export const LOCATIONS: LocationDef[] = [
     level: 2,
     name: 'Kraina Mazur',
     shortName: 'Mazury',
-    waterLabel: 'JEZIORO',
+    waterLabel: 'JEZIORO MAZURSKIE',
     buyoutCost: 12000,
     reqReceptionLvl: 2,
     reqRating: 3.9,
@@ -67,34 +74,42 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.1,
     priceStrictness: 1.04,
     startMoney: 10500,
-    freeZoneStartCol: 3,
-    layoutSummary: 'Zatoka żeglarska wcinająca się w brzeg (układ 3+3 z szeroką przystanią namiotową)',
+    layoutSummary: 'Półwysep otoczony jeziorem od północy i wschodu z dużą mariną T-kształtną',
     perkTitle: 'Przystań żeglarska',
     perkDesc: 'Ruch na polach Free Zony +25% oraz +20% wyższe obroty w Barze dzięki załogom z jeziora.',
     waterTiles: [
-      [1, 2],
-      [1, 3]
+      [1, 4],
+      [1, 5],
+      [2, 5]
+    ],
+    freeTiles: [
+      [1, 2], [1, 3],
+      [2, 3], [2, 4],
+      [3, 3], [3, 4], [3, 5],
+      [4, 4], [4, 5],
+      [5, 4], [5, 5],
+      [6, 5]
     ],
     treeTiles: [
       [1, 0],
-      [1, 5],
+      [1, 2],
       [3, 0],
-      [3, 3],
+      [3, 5],
       [4, 1],
-      [4, 4],
+      [4, 5],
       [5, 0],
-      [5, 4],
-      [5, 5]
+      [5, 3],
+      [6, 0]
     ],
     starterParcels: [
-      { r: 2, c: 0, type: 'parcel_std' },
-      { r: 2, c: 1, type: 'parcel_std' }
+      { r: 2, c: 1, type: 'parcel_std' },
+      { r: 2, c: 2, type: 'parcel_std' }
     ],
     starterMeadows: [
       { r: 2, c: 4, campers: 2 },
-      { r: 3, c: 5, campers: 2 }
+      { r: 3, c: 4, campers: 2 }
     ],
-    desc: 'Mazurski półwysep z własną zatoką jachtową i poszerzoną Free Zoną (3 kolumny). Bonus prestiżu +12% do przychodów.',
+    desc: 'Malowniczy półwysep oblany wodami jeziora z północy i wschodu, z drewnianym molo żeglarskim i tarasem namiotowym nad zatoką. Bonus prestiżu +12%.',
     biome: {
       id: 'lake',
       waterStops: ['#164e78', '#2570a4', '#489cc9'],
@@ -114,7 +129,7 @@ export const LOCATIONS: LocationDef[] = [
     level: 3,
     name: 'Wybrzeże Bałtyku',
     shortName: 'Bałtyk',
-    waterLabel: 'BAŁTYK',
+    waterLabel: 'MORZE BAŁTYCKIE',
     buyoutCost: 24000,
     reqReceptionLvl: 3,
     reqRating: 4.2,
@@ -124,36 +139,39 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.25,
     priceStrictness: 1.08,
     startMoney: 13000,
-    freeZoneStartCol: 4,
-    layoutSummary: 'Szeroka zatoka plażowa z wieżą ratownika i pas nadmorskich sosen (11 drzew)',
+    layoutSummary: 'Układ tarasowy góra/dół: wydmy Free Zony przy samej plaży i sosnowy pas parceli niżej',
     perkTitle: 'Szczyt sezonu plażowego',
     perkDesc: 'W Słoneczne dni i Upał +25% zapytań o rezerwacje i utargu gastro oraz +35% zysku z Parkingu.',
     waterTiles: [
-      [1, 4],
+      [1, 0],
       [1, 5]
     ],
+    freeTiles: [
+      [1, 1], [1, 2], [1, 3], [1, 4],
+      [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5]
+    ],
     treeTiles: [
-      [1, 0],
-      [1, 2],
       [2, 0],
-      [2, 3],
+      [2, 5],
       [3, 0],
+      [3, 4],
+      [3, 5],
       [4, 0],
-      [4, 2],
+      [4, 3],
       [4, 5],
       [5, 0],
       [5, 4],
       [6, 5]
     ],
     starterParcels: [
-      { r: 2, c: 1, type: 'parcel_std' },
-      { r: 3, c: 1, type: 'parcel_std' }
+      { r: 3, c: 1, type: 'parcel_std' },
+      { r: 3, c: 2, type: 'parcel_std' }
     ],
     starterMeadows: [
-      { r: 2, c: 4, campers: 2 },
-      { r: 3, c: 5, campers: 2 }
+      { r: 2, c: 2, campers: 2 },
+      { r: 2, c: 4, campers: 2 }
     ],
-    desc: 'Nadmorski pas wydm z plażą strzeżoną i gęstym borem sosnowym. Opłata klimatyczna 10%, stały bonus prestiżu +24%.',
+    desc: 'Szeroka nadmorska plaża z latarnią morską i wieżą ratownika. Pierwsza linia za wydmami to słoneczna Free Zona, a poniżej ciągnie się pas kamperowy. Prestiż +24%.',
     biome: {
       id: 'baltic',
       waterStops: ['#13405e', '#1f648a', '#3d8cb0'],
@@ -173,7 +191,7 @@ export const LOCATIONS: LocationDef[] = [
     level: 4,
     name: 'Bieszczadzka Dzicz',
     shortName: 'Bieszczady',
-    waterLabel: 'POTOK',
+    waterLabel: 'GÓRSKI POTOK',
     buyoutCost: 38000,
     reqReceptionLvl: 3,
     reqRating: 4.4,
@@ -183,19 +201,27 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.38,
     priceStrictness: 1.12,
     startMoney: 16000,
-    freeZoneStartCol: 3,
-    layoutSummary: 'Górski potok z kładką po lewej i gęsta puszcza karpacka (układ 3+3, 13 świerków)',
+    layoutSummary: 'Rwący potok z drewnianym mostem przecinający środek polany na dwa brzegi',
     perkTitle: 'Dzika przyroda Bieszczad',
     perkDesc: 'Każde zachowane drzewo podnosi dzienny przyrost oceny (+0.01/szt., do +0.08), a namioty nie uciekają w zwykłym deszczu.',
     waterTiles: [
-      [1, 0],
-      [2, 0]
+      [1, 3],
+      [2, 3],
+      [3, 3]
+    ],
+    freeTiles: [
+      [1, 4], [1, 5],
+      [2, 4], [2, 5],
+      [3, 4], [3, 5],
+      [4, 4], [4, 5],
+      [5, 4], [5, 5],
+      [6, 5]
     ],
     treeTiles: [
+      [1, 0],
       [1, 2],
-      [1, 3],
       [1, 5],
-      [2, 3],
+      [2, 0],
       [2, 5],
       [3, 0],
       [3, 5],
@@ -203,7 +229,7 @@ export const LOCATIONS: LocationDef[] = [
       [4, 2],
       [4, 5],
       [5, 0],
-      [5, 4],
+      [5, 3],
       [6, 0]
     ],
     starterParcels: [
@@ -214,7 +240,7 @@ export const LOCATIONS: LocationDef[] = [
       { r: 2, c: 4, campers: 2 },
       { r: 3, c: 4, campers: 2 }
     ],
-    desc: 'Leśna polana wzdłuż rwącego potoku, gdzie wycinkę warto planować z głową. Bonus prestiżu +36% do wszystkich przychodów.',
+    desc: 'Górska dolina przedzielona na pół kamienistym potokiem z mostkiem z bali. Zachodni brzeg mieści parcele, a wschodni dzikie obozowisko wśród świerków. Prestiż +36%.',
     biome: {
       id: 'mountains',
       waterStops: ['#1c5d6e', '#2c8496', '#56b2bf'],
@@ -234,7 +260,7 @@ export const LOCATIONS: LocationDef[] = [
     level: 5,
     name: 'Alpy VIP Resort',
     shortName: 'Alpy VIP',
-    waterLabel: 'FIORD',
+    waterLabel: 'ALPEJSKI FIORD',
     buyoutCost: 55000,
     reqReceptionLvl: 3,
     reqRating: 4.6,
@@ -244,37 +270,43 @@ export const LOCATIONS: LocationDef[] = [
     weatherHarshness: 1.5,
     priceStrictness: 1.16,
     startMoney: 20000,
-    freeZoneStartCol: 5,
-    layoutSummary: 'Półwysep między zatokami fiordu (układ 5+1 pod kampery VIP, na starcie Parcela Premium P1)',
+    layoutSummary: 'Kamienny półwysep VIP otoczony wodami fiordu z trzech stron (na starcie Parcela Premium P1)',
     perkTitle: 'Kurort klasy VIP',
     perkDesc: 'Parcele Premium i Restauracja generują +20% przychodu, a goście rezerwują dłuższe pobyty (2 do 5 nocy).',
     waterTiles: [
       [1, 0],
-      [1, 5]
+      [2, 0],
+      [1, 5],
+      [2, 5]
+    ],
+    freeTiles: [
+      [3, 4], [3, 5],
+      [4, 4], [4, 5],
+      [5, 5],
+      [6, 5]
     ],
     treeTiles: [
       [1, 1],
       [1, 4],
-      [2, 0],
-      [2, 4],
       [3, 0],
-      [3, 4],
+      [3, 3],
       [4, 0],
       [4, 3],
       [5, 0],
+      [5, 3],
       [5, 4],
       [6, 0],
-      [6, 5]
+      [6, 4]
     ],
     starterParcels: [
       { r: 2, c: 1, type: 'parcel_prem' },
       { r: 2, c: 2, type: 'parcel_std' }
     ],
     starterMeadows: [
-      { r: 2, c: 5, campers: 2 },
-      { r: 3, c: 5, campers: 1 }
+      { r: 3, c: 4, campers: 2 },
+      { r: 4, c: 5, campers: 1 }
     ],
-    desc: 'Prestiżowy półwysep otoczony szmaragdowymi zatokami fiordu z 5 kolumnami pod kampery i gotową Parcelą Premium na start. Bonus prestiżu +48%.',
+    desc: 'Spektakularny półwysep wrzynający się między dwa ramiona szmaragdowego fiordu pod ośnieżonymi szczytami Alp. Bonus prestiżu +48%.',
     biome: {
       id: 'alps',
       waterStops: ['#0f526b', '#157a94', '#3eb3c8'],

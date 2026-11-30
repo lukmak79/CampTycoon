@@ -240,9 +240,65 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     // Every single level 1..5 has a unique terrain & zone signature
     expect(signatures.size).toBe(5);
 
-    // Level 5 Alpy VIP starts with a VIP Parcela Premium on P1 and 5 parcel columns
+    // Level 5 Alpy VIP starts with a VIP Parcela Premium on P1
     const alps = createInitialState({ worldLevel: 5 });
     const p1 = alps.grid.find((t) => t.building?.parcelCode === 'P1');
     expect(p1?.building?.type).toBe('parcel_prem');
+  });
+
+  it('migrates an existing v8 Level 2 save into the Masurian Peninsula layout without misaligned zones or lost buildings', () => {
+    // Simulate a v8 save on worldLevel 2 that still had the Lv 1 4+2 flat layout
+    const legacyLv2 = createInitialState({ worldLevel: 1 });
+    legacyLv2.version = 8;
+    legacyLv2.worldLevel = 2;
+    legacyLv2.day = 9;
+    legacyLv2.money = 14200;
+    // Player built an extra parcel on (1,4) (which becomes eastern lake bay in v9) and a meadow on (4,4)
+    legacyLv2.grid[1 * 6 + 4].building = {
+      type: 'parcel_prem',
+      level: 2,
+      broken: false,
+      parcelCode: 'P3'
+    };
+    legacyLv2.bookings.push({
+      id: 'bk_mig_p3',
+      guestName: 'Załoga #205',
+      vehicleType: 'camper',
+      tileIndex: 1 * 6 + 4,
+      parcelCode: 'P3',
+      parcelType: 'parcel_prem',
+      startDay: 9,
+      nights: 3,
+      pricePerNight: 240,
+      createdDay: 8,
+      depositPaid: 250,
+      depositRate: 0.35
+    });
+
+    const migrated = migrateSaveData(legacyLv2 as unknown as Record<string, unknown>);
+    expect(migrated.worldLevel).toBe(2);
+    expect(migrated.money).toBe(14200);
+    // Eastern lake bay tiles (1,4), (1,5), (2,5) are now genuine water
+    expect(migrated.grid[1 * 6 + 4].terrain).toBe('water');
+    expect(migrated.grid[1 * 6 + 5].terrain).toBe('water');
+    expect(migrated.grid[2 * 6 + 5].terrain).toBe('water');
+
+    // Relocated P3 Lvl 2 parcel & its booking survived on a valid 'parcel' land tile
+    const p3Tile = migrated.grid.find((t) => t.building?.parcelCode === 'P3');
+    expect(p3Tile).toBeDefined();
+    expect(p3Tile?.building?.level).toBe(2);
+    expect(p3Tile?.zone).toBe('parcel');
+    const p3Booking = migrated.bookings.find((b) => b.id === 'bk_mig_p3');
+    expect(p3Booking?.tileIndex).toBe(p3Tile?.index);
+
+    // Every parcel and free_meadow sits in its matching zone
+    for (const t of migrated.grid) {
+      if (t.building?.type === 'parcel_std' || t.building?.type === 'parcel_prem') {
+        expect(t.zone).toBe('parcel');
+      }
+      if (t.building?.type === 'free_meadow') {
+        expect(t.zone).toBe('free');
+      }
+    }
   });
 });

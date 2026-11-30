@@ -1,6 +1,5 @@
 import {
   FAIR_PRICES,
-  FREE_ZONE_START_COL,
   GRID_COLS,
   GRID_ROWS,
   LEGACY_SAVE_KEYS,
@@ -44,8 +43,8 @@ export interface InitialStateOptions {
 export function createInitialState(opts: InitialStateOptions = {}): GameState {
   const worldLevel = opts.worldLevel ?? 1;
   const loc = LOCATIONS[Math.min(LOCATIONS.length - 1, Math.max(0, worldLevel - 1))];
-  const freeStartCol = loc.freeZoneStartCol ?? FREE_ZONE_START_COL;
   const waterSet = new Set(loc.waterTiles.map(([wr, wc]) => `${wr}:${wc}`));
+  const freeSet = new Set(loc.freeTiles.map(([fr, fc]) => `${fr}:${fc}`));
   const treeSet = new Set(loc.treeTiles.map(([tr, tc]) => `${tr}:${tc}`));
   const grid: Tile[] = [];
   let parcelCounter = 1;
@@ -55,7 +54,7 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
       const idx = r * GRID_COLS + c;
       const coordKey = `${r}:${c}`;
       let terrain: Tile['terrain'] = 'grass';
-      let zone: Tile['zone'] = c >= freeStartCol ? 'free' : 'parcel';
+      let zone: Tile['zone'] = freeSet.has(coordKey) ? 'free' : 'parcel';
       let building: Tile['building'] = null;
 
       const starterParcel = loc.starterParcels.find((p) => p.r === r && p.c === c);
@@ -186,44 +185,93 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
   const bookings = Array.isArray(raw.bookings) ? [...raw.bookings] : base.bookings;
   const pendingBookings = Array.isArray(raw.pendingBookings) ? [...raw.pendingBookings] : [];
 
+  const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
+  const worldLvl = typeof raw.worldLevel === 'number' ? raw.worldLevel : 1;
+
+  const relocateBuildingToZone = (fromIdx: number, requiredZone: 'parcel' | 'free'): void => {
+    const moving = grid[fromIdx]?.building;
+    if (!moving) return;
+    const candidate =
+      grid.find(
+        (t) =>
+          t.index !== fromIdx &&
+          base.grid[t.index]?.terrain !== 'water' &&
+          base.grid[t.index]?.terrain !== 'road' &&
+          base.grid[t.index]?.zone === requiredZone &&
+          t.terrain === 'grass' &&
+          !t.building
+      ) ||
+      grid.find(
+        (t) =>
+          t.index !== fromIdx &&
+          base.grid[t.index]?.terrain !== 'water' &&
+          base.grid[t.index]?.terrain !== 'road' &&
+          base.grid[t.index]?.zone === requiredZone &&
+          t.terrain === 'tree' &&
+          !t.building
+      );
+    if (candidate) {
+      candidate.terrain = 'grass';
+      candidate.building = moving;
+      grid[fromIdx].building = null;
+      bookings.forEach((b) => {
+        if (b.tileIndex === fromIdx) b.tileIndex = candidate.index;
+      });
+      pendingBookings.forEach((b) => {
+        if (b.tileIndex === fromIdx) b.tileIndex = candidate.index;
+      });
+    }
+  };
+
   // Ensure entrance tile (r=6, c=2 => index 38) has the Parking behind the barrier
   const parkingIdx = 6 * GRID_COLS + 2;
   const hasParking = grid.some((t) => t.building?.type === 'parking');
   if (!hasParking && grid[parkingIdx]) {
     const prevBuilding = grid[parkingIdx].building;
     if (prevBuilding && prevBuilding.type !== 'reception') {
-      const targetZone = prevBuilding.type === 'free_meadow' ? 'free' : 'parcel';
-      const fallbackTile =
-        grid.find(
-          (t) =>
-            t.index !== parkingIdx &&
-            t.zone === targetZone &&
-            t.terrain === 'grass' &&
-            !t.building
-        ) ||
-        grid.find(
-          (t) =>
-            t.index !== parkingIdx &&
-            t.zone === targetZone &&
-            t.terrain === 'tree' &&
-            !t.building
-        );
-      if (fallbackTile) {
-        fallbackTile.terrain = 'grass';
-        fallbackTile.building = prevBuilding;
-        bookings.forEach((b) => {
-          if (b.tileIndex === parkingIdx) b.tileIndex = fallbackTile.index;
-        });
-        pendingBookings.forEach((b) => {
-          if (b.tileIndex === parkingIdx) b.tileIndex = fallbackTile.index;
-        });
-      }
+      relocateBuildingToZone(
+        parkingIdx,
+        prevBuilding.type === 'free_meadow' ? 'free' : 'parcel'
+      );
     }
     grid[parkingIdx].terrain = 'grass';
     grid[parkingIdx].building = { type: 'parking', level: 1, broken: false };
   }
 
-  const prevVersion = typeof raw.version === 'number' ? raw.version : 5;
+  // Upgrade pre-v9 saves on Lv 2..5 to the bespoke coastline & zone layout without losing buildings
+  if (prevVersion < 9 && worldLvl >= 2 && grid !== base.grid) {
+    // 1. Apply new coastline water tiles, relocating any building that stood there
+    for (let idx = 0; idx < grid.length; idx++) {
+      const tpl = base.grid[idx];
+      if (!tpl) continue;
+      if (tpl.terrain === 'water') {
+        if (grid[idx].building) {
+          const bType = grid[idx].building!.type;
+          relocateBuildingToZone(idx, bType === 'free_meadow' ? 'free' : 'parcel');
+        }
+        grid[idx].terrain = 'water';
+        grid[idx].zone = 'water';
+        grid[idx].building = null;
+      } else if (tpl.terrain === 'road') {
+        grid[idx].terrain = 'road';
+        grid[idx].zone = 'road';
+      } else {
+        grid[idx].zone = tpl.zone;
+      }
+    }
+
+    // 2. Relocate any parcel/free_meadow building whose tile switched zone in the new layout
+    for (let idx = 0; idx < grid.length; idx++) {
+      const b = grid[idx].building;
+      if (!b) continue;
+      if ((b.type === 'parcel_std' || b.type === 'parcel_prem') && grid[idx].zone !== 'parcel') {
+        relocateBuildingToZone(idx, 'parcel');
+      } else if (b.type === 'free_meadow' && grid[idx].zone !== 'free') {
+        relocateBuildingToZone(idx, 'free');
+      }
+    }
+  }
+
   const savedDay = typeof raw.day === 'number' && raw.day >= 1 ? Math.floor(raw.day) : 1;
   const rawMoney =
     typeof raw.money === 'number' && Number.isFinite(raw.money) ? raw.money : base.money;

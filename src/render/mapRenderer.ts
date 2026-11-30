@@ -10,9 +10,9 @@ import {
 import type { FloatingBubble } from '../engine/simulation';
 import type { BuildingType, GameState, Tile } from '../engine/types';
 import {
-  getBiomeShoreAndBoatSVG,
+  getBiomePathsSVG,
+  getBiomeWaterSceneSVG,
   getBuildingSVG,
-  getInlandWaterTileSVG,
   getTreeSVG
 } from './svgSprites';
 
@@ -61,6 +61,79 @@ function describeTileForAssistiveTech(
   return `${pos}, ${zoneName}: wolna działka pod zabudowę`;
 }
 
+function buildZoneTurfAndFence(state: GameState): { turfHTML: string; fenceHTML: string } {
+  let turfHTML = '';
+  let fenceHTML = '';
+
+  const isLandZone = (t: Tile | undefined): t is Tile =>
+    Boolean(t && t.terrain !== 'water' && t.terrain !== 'road' && (t.zone === 'parcel' || t.zone === 'free'));
+
+  for (const tile of state.grid) {
+    if (!isLandZone(tile)) continue;
+    const x = tile.c * 100;
+    const y = tile.r * 100;
+
+    if (tile.zone === 'free') {
+      turfHTML += `<rect x="${x - 1}" y="${y - 1}" width="102" height="102" fill="url(#freeMeadowGrad)" />`;
+      if ((tile.r + tile.c) % 2 === 0) {
+        turfHTML += `
+          <circle cx="${x + 22}" cy="${y + 24}" r="2.2" fill="#fffbeb" opacity="0.88" />
+          <circle cx="${x + 78}" cy="${y + 74}" r="2" fill="#fde047" opacity="0.85" />
+        `;
+      }
+    }
+
+    // Check right neighbor for exact vertical zone boundary
+    if (tile.c < GRID_COLS - 1) {
+      const right = state.grid[tile.r * GRID_COLS + (tile.c + 1)];
+      if (isLandZone(right) && right.zone !== tile.zone) {
+        const bx = (tile.c + 1) * 100;
+        fenceHTML += `
+          <line x1="${bx}" y1="${y + 6}" x2="${bx}" y2="${y + 94}" stroke-dasharray="12 7" />
+          <circle cx="${bx}" cy="${y + 6}" r="3.2" fill="#5c3a1c" stroke="none" />
+          <circle cx="${bx}" cy="${y + 94}" r="3.2" fill="#5c3a1c" stroke="none" />
+        `;
+      }
+    }
+
+    // Check bottom neighbor for exact horizontal zone boundary
+    if (tile.r < GRID_ROWS - 2) {
+      const bottom = state.grid[(tile.r + 1) * GRID_COLS + tile.c];
+      if (isLandZone(bottom) && bottom.zone !== tile.zone) {
+        const by = (tile.r + 1) * 100;
+        fenceHTML += `
+          <line x1="${x + 6}" y1="${by}" x2="${x + 94}" y2="${by}" stroke-dasharray="12 7" />
+          <circle cx="${x + 6}" cy="${by}" r="3.2" fill="#5c3a1c" stroke="none" />
+          <circle cx="${x + 94}" cy="${by}" r="3.2" fill="#5c3a1c" stroke="none" />
+        `;
+      }
+    }
+  }
+
+  return { turfHTML, fenceHTML };
+}
+
+function getZoneHeaderCoords(biomeId: string): {
+  parcelX: number;
+  parcelY: number;
+  freeX: number;
+  freeY: number;
+  freeLabel: string;
+} {
+  switch (biomeId) {
+    case 'lake':
+      return { parcelX: 112, parcelY: 118, freeX: 305, freeY: 118, freeLabel: 'FREE ZONA' };
+    case 'baltic':
+      return { parcelX: 300, parcelY: 320, freeX: 300, freeY: 118, freeLabel: 'FREE ZONA (WYDMY)' };
+    case 'mountains':
+      return { parcelX: 150, parcelY: 118, freeX: 500, freeY: 118, freeLabel: 'FREE ZONA' };
+    case 'alps':
+      return { parcelX: 300, parcelY: 118, freeX: 500, freeY: 318, freeLabel: 'FREE VIP' };
+    default:
+      return { parcelX: 200, parcelY: 118, freeX: 500, freeY: 118, freeLabel: 'FREE ZONA' };
+  }
+}
+
 export function applyBiomeToMapSVG(state: GameState): void {
   const loc = getCurrentLocation(state);
   const b = loc.biome;
@@ -89,90 +162,44 @@ export function applyBiomeToMapSVG(state: GameState): void {
   if (free1) free1.setAttribute('stop-color', b.freeMeadowStops[1]);
   if (free2) free2.setAttribute('stop-color', b.freeMeadowStops[2]);
 
-  const foam = document.getElementById('river-foam-line');
-  if (foam) foam.setAttribute('stroke', b.foamColor);
+  const riverLayer = document.getElementById('layer-river');
+  if (riverLayer) {
+    riverLayer.innerHTML = getBiomeWaterSceneSVG(b);
+  }
 
-  const contours = document.getElementById('meadow-contours');
-  if (contours) contours.setAttribute('stroke', b.contourStroke);
+  const pathsGroup = document.getElementById('layer-paths');
+  if (pathsGroup) {
+    pathsGroup.innerHTML = getBiomePathsSVG(b);
+  }
 
-  const shoreExtras = document.getElementById('layer-biome-water-extras');
-  if (shoreExtras) {
-    shoreExtras.innerHTML = getBiomeShoreAndBoatSVG(b);
+  const { turfHTML, fenceHTML } = buildZoneTurfAndFence(state);
+  const freeTurfGroup = document.getElementById('layer-free-turf');
+  if (freeTurfGroup) {
+    freeTurfGroup.innerHTML = turfHTML;
+  }
+  const fenceGroup = document.getElementById('zone-fence-group');
+  if (fenceGroup) {
+    fenceGroup.innerHTML = fenceHTML;
   }
 
   const waterLbl = document.getElementById('map-water-label');
   if (waterLbl) waterLbl.textContent = loc.waterLabel;
 
-  // Morph Parcel / Free Zone boundary, wooden fence, gravel roads, and zone headers per location
-  const freeCol = loc.freeZoneStartCol ?? 4;
-  const freeX = freeCol * 100;
-
-  const lawnZoneRect = document.getElementById('lawn-zone-rect');
-  if (lawnZoneRect) {
-    lawnZoneRect.setAttribute('width', String(freeX + 5));
-  }
-
-  const freeZonePath = document.getElementById('free-zone-path');
-  if (freeZonePath) {
-    freeZonePath.setAttribute(
-      'd',
-      `M ${freeX - 2},95 L 600,95 L 600,705 L ${freeX - 2},705 C ${freeX - 8},580 ${freeX + 4},450 ${freeX - 2},320 C ${freeX - 6},220 ${freeX + 3},150 ${freeX - 2},95 Z`
-    );
-  }
-
-  const fenceGroup = document.getElementById('zone-fence-group');
-  if (fenceGroup) {
-    const topStartY = loc.biome.id === 'lake' ? 205 : 125;
-    fenceGroup.innerHTML = `
-      <line x1="${freeX}" y1="${topStartY}" x2="${freeX}" y2="425" stroke-dasharray="12 6" />
-      <line x1="${freeX}" y1="465" x2="${freeX}" y2="692" stroke-dasharray="12 6" />
-      <circle cx="${freeX}" cy="425" r="3.5" fill="#5c3a1c" stroke="none" />
-      <circle cx="${freeX}" cy="465" r="3.5" fill="#5c3a1c" stroke="none" />
-    `;
-  }
-
-  const pathsGroup = document.getElementById('layer-paths');
-  if (pathsGroup) {
-    const spineTopY = loc.biome.id === 'lake' ? 215 : 136;
-    const eastEndX = Math.min(552, freeX + 70);
-    pathsGroup.innerHTML = `
-      <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,${spineTopY}" fill="none" stroke="#c3b18a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 298,445 L ${eastEndX - 30},445 Q ${eastEndX},445 ${eastEndX + 12},412" fill="none" stroke="#c3b18a" stroke-width="20" stroke-linecap="round" />
-
-      <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,${spineTopY}" fill="none" stroke="#e5d7b8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M 298,445 L ${eastEndX - 30},445 Q ${eastEndX},445 ${eastEndX + 12},412" fill="none" stroke="#e5d7b8" stroke-width="14" stroke-linecap="round" />
-    `;
-  }
-
+  const coords = getZoneHeaderCoords(b.id);
   const parcelLbl = document.getElementById('label-parcel-zone');
   if (parcelLbl) {
-    const parcelCenterX =
-      loc.biome.id === 'mountains' || loc.biome.id === 'alps'
-        ? Math.round((100 + freeX) / 2)
-        : Math.round(freeX / 2);
-    parcelLbl.setAttribute('transform', `translate(${parcelCenterX}, 118)`);
+    parcelLbl.setAttribute('transform', `translate(${coords.parcelX}, ${coords.parcelY})`);
   }
 
   const freeLbl = document.getElementById('label-free-zone');
   const freeRect = document.getElementById('label-free-rect');
   const freeText = document.getElementById('label-free-text');
   if (freeLbl) {
-    const freeCenterX = Math.round(freeX + (600 - freeX) / 2);
-    const freeLabelY = loc.biome.id === 'baltic' || loc.biome.id === 'alps' ? 214 : 118;
-    freeLbl.setAttribute('transform', `translate(${freeCenterX}, ${freeLabelY})`);
-    if (freeCol >= 5) {
-      freeRect?.setAttribute('x', '-44');
-      freeRect?.setAttribute('width', '88');
-      if (freeText) freeText.textContent = 'FREE VIP';
-    } else {
-      freeRect?.setAttribute('x', '-58');
-      freeRect?.setAttribute('width', '116');
-      if (freeText) freeText.textContent = 'FREE ZONA';
-    }
+    freeLbl.setAttribute('transform', `translate(${coords.freeX}, ${coords.freeY})`);
+    const pillWidth = Math.max(108, coords.freeLabel.length * 8 + 24);
+    freeRect?.setAttribute('x', String(-Math.round(pillWidth / 2)));
+    freeRect?.setAttribute('width', String(pillWidth));
+    if (freeText) freeText.textContent = coords.freeLabel;
   }
 }
 
@@ -195,9 +222,7 @@ export function renderMap(
     const x = tile.c * 100;
     const y = tile.r * 100;
 
-    if (tile.r >= 1 && tile.terrain === 'water') {
-      objHTML += `<g transform="translate(${x}, ${y})">${getInlandWaterTileSVG(tile.r, tile.c, biome)}</g>`;
-    } else if (tile.terrain === 'tree') {
+    if (tile.terrain === 'tree') {
       objHTML += `<g transform="translate(${x}, ${y})">${getTreeSVG(tile.index, biome)}</g>`;
     } else if (tile.building) {
       const b = tile.building;
@@ -246,18 +271,18 @@ export function renderMap(
       if (buildModeType) {
         const canPlace = canBuildOnTile(buildModeType, tile);
         if (canPlace) {
-          fill = 'rgba(250, 204, 21, 0.28)';
+          fill = 'rgba(250, 204, 21, 0.32)';
           stroke = '#fef08a';
           dashClass = 'tile-highlight-dash';
         } else {
-          fill = 'rgba(15, 23, 42, 0.25)';
+          fill = 'rgba(15, 23, 42, 0.28)';
         }
       }
 
       const label = describeTileForAssistiveTech(state, tile, buildModeType);
       intHTML += `
         <rect x="${x + 2}" y="${y + 2}" width="96" height="96" rx="10"
-              fill="${fill}" stroke="${stroke}" stroke-width="${stroke !== 'none' ? 3 : 0}"
+              fill="${fill}" stroke="${stroke}" stroke-width="${stroke !== 'none' ? 3.2 : 0}"
               stroke-dasharray="${stroke !== 'none' ? '8 4' : 'none'}"
               class="map-tile-hit ${dashClass}"
               role="button"

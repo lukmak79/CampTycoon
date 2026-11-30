@@ -285,16 +285,22 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     }
     expect(lifted).toBe(true);
 
-    // Verify SVG map morphs zone fences, headers, and inland water coves across levels
+    // Verify SVG map morphs coastlines, automatic zone fences, and headers across levels
     const { renderMap } = await import('../src/render/mapRenderer');
     const mazuryState = createInitialState({ worldLevel: 2 });
     renderMap(mazuryState, null);
-    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('x1="300"');
-    expect(document.getElementById('map-water-label')!.textContent).toBe('JEZIORO');
+    expect(document.getElementById('map-water-label')!.textContent).toBe('JEZIORO MAZURSKIE');
+    expect(document.getElementById('layer-free-turf')!.children.length).toBeGreaterThan(8);
+    expect(document.getElementById('zone-fence-group')!.querySelectorAll('line').length).toBeGreaterThan(4);
+
+    // Baltic Level 3 has a horizontal beachfront dune border at y=300
+    const balticState = createInitialState({ worldLevel: 3 });
+    renderMap(balticState, null);
+    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('y1="300"');
+    expect(document.getElementById('label-free-text')!.textContent).toBe('FREE ZONA (WYDMY)');
 
     const alpsState = createInitialState({ worldLevel: 5 });
     renderMap(alpsState, null);
-    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('x1="500"');
     expect(document.getElementById('label-free-text')!.textContent).toBe('FREE VIP');
   });
 });

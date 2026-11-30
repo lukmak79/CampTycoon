@@ -519,7 +519,7 @@ export function openSettingsModal(state: GameState): void {
       <div class="state-box stack-sm">
         <div style="font-weight:700;font-size:0.82rem;">Legenda stref mapy (${getCurrentLocation(state).name}):</div>
         <p style="font-size:0.78rem;color:var(--text-muted);">
-          Kolumny 1 do ${getCurrentLocation(state).freeZoneStartCol} to <strong>Strefa Parceli</strong> na rezerwacje kamperów i przyczep. Kolumny ${getCurrentLocation(state).freeZoneStartCol + 1} do 6 to otwarta <strong>Free Zona</strong> dla namiotów. U dołu biegnie droga dojazdowa ze szlabanem przy Recepcji i Parkingiem.
+          ${getCurrentLocation(state).layoutSummary}. Ciemnozielona przystrzyżona trawa to <strong>Strefa Parceli</strong> na rezerwacje, a jaśniejsza łąka z kwiatami za płotkiem to otwarta <strong>Free Zona</strong> dla namiotów.
         </p>
       </div>
 

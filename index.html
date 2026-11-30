@@ -220,62 +220,13 @@
 
               <!-- Decorative Backdrop Layers -->
               <g id="layer-terrain" aria-hidden="true">
-                <rect id="lawn-zone-rect" x="0" y="95" width="405" height="610" fill="url(#parcelLawnPattern)" />
-                <path id="free-zone-path" d="M 398,95 L 600,95 L 600,705 L 398,705 C 392,580 404,450 398,320 C 394,220 403,150 398,95 Z" fill="url(#freeMeadowGrad)" />
-
-                <g id="meadow-contours" fill="none" stroke="#b9d678" stroke-width="1.6" opacity="0.5">
-                  <path d="M 435,175 Q 500,150 565,195 T 585,290" />
-                  <path d="M 425,355 Q 495,330 570,380" />
-                  <path d="M 430,520 Q 515,495 580,555" />
-                  <path d="M 445,625 Q 510,605 565,645" />
-                </g>
-
-                <g id="layer-paths">
-                  <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,136" fill="none" stroke="#c3b18a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#c3b18a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 298,445 L 435,445 Q 485,445 505,410" fill="none" stroke="#c3b18a" stroke-width="20" stroke-linecap="round" />
-
-                  <path d="M 250,705 L 250,628 Q 250,602 276,602 L 298,602 L 298,136" fill="none" stroke="#e5d7b8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 250,664 L 185,664 Q 162,664 162,642" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 298,302 L 120,302 Q 98,302 98,324 L 98,576 Q 98,602 124,602 L 276,602" fill="none" stroke="#e5d7b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M 298,445 L 435,445 Q 485,445 505,410" fill="none" stroke="#e5d7b8" stroke-width="14" stroke-linecap="round" />
-                </g>
-
-                <g id="zone-fence-group" stroke="#7c522c" stroke-width="3.2" stroke-linecap="round" opacity="0.9">
-                  <line x1="400" y1="125" x2="400" y2="425" stroke-dasharray="12 6" />
-                  <line x1="400" y1="465" x2="400" y2="692" stroke-dasharray="12 6" />
-                  <circle cx="400" cy="425" r="3.5" fill="#5c3a1c" stroke="none" />
-                  <circle cx="400" cy="465" r="3.5" fill="#5c3a1c" stroke="none" />
-                </g>
+                <rect id="lawn-zone-rect" x="0" y="88" width="600" height="620" fill="url(#parcelLawnPattern)" />
+                <g id="layer-free-turf"></g>
+                <g id="layer-paths"></g>
+                <g id="zone-fence-group" stroke="#7c522c" stroke-width="3.4" stroke-linecap="round" opacity="0.92"></g>
               </g>
 
-              <g id="layer-river" aria-hidden="true">
-                <path d="M 0,0 L 600,0 L 600,108 Q 520,122 440,104 Q 350,86 260,108 Q 160,126 70,104 Q 30,94 0,102 Z" fill="url(#sandGrad)" />
-                <path d="M 0,0 L 600,0 L 600,88 Q 520,102 440,86 Q 350,70 260,89 Q 160,106 70,86 Q 30,78 0,84 Z" fill="url(#riverGrad)" />
-                <path id="river-foam-line" d="M 0,80 Q 30,74 70,82 Q 160,101 260,85 Q 350,66 440,82 Q 520,97 600,83" fill="none" stroke="#93d9ec" stroke-width="3.5" opacity="0.65" />
-
-                <g class="svg-wave-1" stroke="#e0f7ff" stroke-width="2" fill="none" stroke-linecap="round">
-                  <path d="M 90,32 Q 110,26 130,32 T 170,32" />
-                  <path d="M 320,24 Q 340,18 360,24 T 400,24" />
-                  <path d="M 480,52 Q 500,46 520,52 T 560,52" />
-                </g>
-                <g class="svg-wave-2" stroke="#bae6fd" stroke-width="1.8" fill="none" stroke-linecap="round">
-                  <path d="M 185,62 Q 205,56 225,62 T 265,62" />
-                  <path d="M 390,54 Q 410,48 430,54 T 470,54" />
-                </g>
-
-                <g filter="url(#softShadow)">
-                  <rect x="338" y="48" width="32" height="58" rx="3" fill="#9c6b3b" stroke="#694522" stroke-width="1.5" />
-                  <line x1="339" y1="58" x2="369" y2="58" stroke="#694522" stroke-width="1.2" />
-                  <line x1="339" y1="68" x2="369" y2="68" stroke="#694522" stroke-width="1.2" />
-                  <line x1="339" y1="78" x2="369" y2="78" stroke="#694522" stroke-width="1.2" />
-                  <line x1="339" y1="88" x2="369" y2="88" stroke="#694522" stroke-width="1.2" />
-                  <line x1="339" y1="98" x2="369" y2="98" stroke="#694522" stroke-width="1.2" />
-                </g>
-
-                <g id="layer-biome-water-extras"></g>
-              </g>
+              <g id="layer-river" aria-hidden="true"></g>
 
               <g id="layer-road" aria-hidden="true">
                 <rect x="0" y="700" width="600" height="100" fill="#5b7d45" />
