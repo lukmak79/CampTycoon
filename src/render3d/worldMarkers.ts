@@ -1,11 +1,28 @@
 import { BUILDINGS } from '../config/buildings';
 import { getReceptionLevel, getUpgradeCost } from '../engine/economy';
-import type { GameState, IconName, StaffId } from '../engine/types';
+import type { BuildingType, GameState, IconName, StaffId } from '../engine/types';
 import { iconSvg } from '../render/icons';
+
+const SHORT_BUILDING_LABELS: Record<BuildingType, string> = {
+  reception: 'Recepcja',
+  parking: 'Parking',
+  parcel_std: 'Parcela',
+  parcel_prem: 'Premium',
+  glamping: 'Glamping',
+  free_meadow: 'Free Zona',
+  rental: 'Przystań',
+  sanitary: 'Sanitariaty',
+  bar: 'Bar',
+  restaurant: 'Restauracja',
+  shop: 'Sklepik',
+  playground: 'Relaks'
+};
 
 export interface BuildingMarkerDescriptor {
   tileIndex: number;
   roofY: number;
+  shortLabel: string;
+  buildingName: string;
   pinKind: 'broken' | 'dirty' | 'upgrade' | null;
   pinLabel: string;
   staffId: StaffId | null;
@@ -76,17 +93,17 @@ export function computeBuildingMarkers(
       handymanShown = true;
     }
 
-    if (pinKind || staffIcon) {
-      out.push({
-        tileIndex: tile.index,
-        roofY: roofHeights.get(tile.index) ?? 0.62,
-        pinKind,
-        pinLabel,
-        staffId,
-        staffIcon,
-        staffTitle
-      });
-    }
+    out.push({
+      tileIndex: tile.index,
+      roofY: roofHeights.get(tile.index) ?? 0.62,
+      shortLabel: SHORT_BUILDING_LABELS[b.type] ?? BUILDINGS[b.type].name,
+      buildingName: BUILDINGS[b.type].name,
+      pinKind,
+      pinLabel,
+      staffId,
+      staffIcon,
+      staffTitle
+    });
   }
 
   return out;
@@ -154,9 +171,23 @@ export function renderMarkersHTML(markers: BuildingMarkerDescriptor[]): string {
         `;
       }
 
+      const nameBtn = `
+        <button
+          type="button"
+          class="world-name-btn"
+          data-action="world-marker-click"
+          data-tile-index="${m.tileIndex}"
+          aria-label="${m.buildingName}"
+          title="${m.buildingName}"
+        >
+          ${m.shortLabel}
+        </button>
+      `;
+
       return `
         <div class="world-marker-cluster" data-marker-tile="${m.tileIndex}">
           ${staffBadge}
+          ${nameBtn}
           ${pinBtn}
         </div>
       `;
