@@ -28,6 +28,7 @@ import {
 } from '../src/engine/state';
 import { checkForAppUpdate } from '../src/engine/versionCheck';
 import { mapToWorld, tileRCtoWorld } from '../src/render3d/isoCoords';
+import { buildIsoTerrain } from '../src/render3d/isoTerrain';
 import type { BookingRequest, Tile } from '../src/engine/types';
 
 class MemoryStorage implements Storage {
@@ -536,5 +537,14 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(mapToWorld(350, 450)).toEqual({ x: 0, z: 0 });
     expect(tileRCtoWorld(4, 3)).toEqual({ x: 0, z: 0 });
     expect(mapToWorld(350, 805).x).toBe(0);
+
+    // Level 1 3D river channel is visibly exposed (unobstructed by southern landmass) with kayaks & ripples
+    const lv1Terrain = buildIsoTerrain(state, LOCATIONS[0].biome, () => false);
+    expect(lv1Terrain.waterMeshes.length).toBeGreaterThanOrEqual(1);
+    expect(lv1Terrain.waveStrips.length).toBeGreaterThanOrEqual(4);
+    expect(lv1Terrain.boatGroups.length).toBeGreaterThanOrEqual(2);
+    const riverMesh = lv1Terrain.waterMeshes[0];
+    const riverTopY = riverMesh.position.y + riverMesh.scale.y / 2;
+    expect(riverTopY).toBeGreaterThan(-0.02);
   });
 });

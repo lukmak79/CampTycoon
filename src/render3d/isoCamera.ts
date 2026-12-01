@@ -23,8 +23,8 @@ export function createIsoCameraController(
   initialWidth: number,
   initialHeight: number
 ): IsoCameraController {
-  const camera = new THREE.OrthographicCamera(-6, 6, 6, -6, 0.1, 90);
-  const target = new THREE.Vector3(0.15, 0, 0.25);
+  const camera = new THREE.OrthographicCamera(-6, 6, 6, -6, 0.1, 110);
+  const target = new THREE.Vector3(0.0, 0, -0.35);
 
   let viewportW = Math.max(320, initialWidth);
   let viewportH = Math.max(320, initialHeight);
@@ -42,9 +42,9 @@ export function createIsoCameraController(
 
   function updateFrustum(): void {
     const aspect = viewportW / Math.max(1, viewportH);
-    // Ensure the full 7x9 camp fits comfortably on both portrait phones and wide desktops
-    const minWorldWidth = 9.4;
-    const minWorldHeight = 10.6;
+    // Ensure both the northern river/shoreline and southern entrance gate sit comfortably in frame
+    const minWorldWidth = 9.8;
+    const minWorldHeight = 11.5;
     let halfH = minWorldHeight / 2;
     if (halfH * 2 * aspect < minWorldWidth) {
       halfH = minWorldWidth / (2 * aspect);
@@ -82,7 +82,7 @@ export function createIsoCameraController(
       updateFrustum();
     },
     resetView: () => {
-      target.set(0.15, 0, 0.25);
+      target.set(0.0, 0, -0.35);
       zoomLevel = 1.0;
       updateFrustum();
     },

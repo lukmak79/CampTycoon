@@ -334,6 +334,23 @@ function updateProjectedMarkerPositions(): void {
     el.style.top = `${pos.yPct.toFixed(2)}%`;
   });
 
+  // Project 3D-anchored Water Label (over river/sea) and Wooden Gate Star Plaque (over gate board)
+  const waterSign = document.getElementById('world-water-sign');
+  if (waterSign) {
+    const wPos = projectWorldToViewportPct(0.3, 0.12, -4.55);
+    waterSign.style.opacity = wPos.visible ? '1' : '0';
+    waterSign.style.left = `${wPos.xPct.toFixed(2)}%`;
+    waterSign.style.top = `${wPos.yPct.toFixed(2)}%`;
+  }
+
+  const gateSign = document.getElementById('world-gate-sign');
+  if (gateSign) {
+    const gPos = projectWorldToViewportPct(0.72, 0.48, 3.48);
+    gateSign.style.opacity = gPos.visible ? '1' : '0';
+    gateSign.style.left = `${gPos.xPct.toFixed(2)}%`;
+    gateSign.style.top = `${gPos.yPct.toFixed(2)}%`;
+  }
+
   // Also keep keyboard-focusable tile hit targets aligned with current camera pan/zoom
   const a11yLayer = document.getElementById('iso-a11y-grid');
   if (a11yLayer) {
@@ -392,11 +409,15 @@ export function renderIsoFrame(
     terrainBundle.barrierLampMat.color.set(gateOpen ? '#4ade80' : '#fca5a5');
     terrainBundle.barrierLampMat.emissive.set(gateOpen ? '#22c55e' : '#ef4444');
 
-    // Gentle boat bobbing on water
+    // Gentle boat bobbing & flowing current ripples on water
     if (motionAllowed) {
       terrainBundle.boatGroups.forEach((b, i) => {
-        b.position.y = -0.04 + Math.sin(elapsedAnimSec * 1.8 + i * 1.4) * 0.018;
+        b.position.y = 0.01 + Math.sin(elapsedAnimSec * 1.8 + i * 1.4) * 0.016;
         b.rotation.z = Math.sin(elapsedAnimSec * 1.5 + i) * 0.04;
+      });
+      terrainBundle.waveStrips.forEach((w, i) => {
+        const baseX = -3.8 + i * 2.25;
+        w.position.x = baseX + Math.sin(elapsedAnimSec * 0.9 + i) * 0.45;
       });
     }
   }

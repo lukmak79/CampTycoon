@@ -16,6 +16,7 @@ import {
 export interface BuiltTerrainScene {
   root: THREE.Group;
   waterMeshes: THREE.Mesh[];
+  waveStrips: THREE.Mesh[];
   boatGroups: THREE.Group[];
   barrierPivot: THREE.Group;
   barrierLampMat: THREE.MeshStandardMaterial;
@@ -99,56 +100,153 @@ export function buildIsoTerrain(
 ): BuiltTerrainScene {
   const root = new THREE.Group();
   const waterMeshes: THREE.Mesh[] = [];
+  const waveStrips: THREE.Mesh[] = [];
   const boatGroups: THREE.Group[] = [];
   const tileHitMeshes: THREE.Mesh[] = [];
 
-  // 1. Extended outer diorama ground & northern water expanse so 100vw x 100dvh has zero empty void
+  // 1. Massive seamless land & water slabs (90x90 units) so NO screen aspect ratio or pan/zoom ever hits void!
+  // Southern & Camp Landmass: spans z = -3.42 .. +46.58 (strictly south of the northern water channel!)
   addBox(
     root,
-    26,
+    92,
     0.4,
-    26,
+    50,
     0,
-    -0.23,
-    1.5,
+    -0.215,
+    21.58,
     getMat(biome.parcelGrassPrimary, { roughness: 0.92 }),
     false,
     true
   );
 
-  // Extended northern water basin (z = -11 .. -3.5)
+  const isRiverOrStream = biome.id === 'river' || biome.id === 'mountains';
+  const waterNorthEdge = isRiverOrStream ? -5.85 : -44;
+  const waterSouthEdge = -3.42;
+  const waterDepth = waterSouthEdge - waterNorthEdge;
+  const waterCenterZ = (waterNorthEdge + waterSouthEdge) / 2;
+
+  // Recessed waterbed + vivid water surface (top at y = -0.005, strictly visible above riverbed!)
+  addBox(
+    root,
+    92,
+    0.16,
+    waterDepth,
+    0,
+    -0.14,
+    waterCenterZ,
+    getMat(biome.waterStops[0], { roughness: 0.6 }),
+    false,
+    true
+  );
+
   const northWater = addBox(
     root,
-    26,
-    0.16,
-    7.5,
+    92,
+    0.09,
+    waterDepth,
     0,
-    -0.13,
-    -7.25,
-    getMat(biome.waterStops[1], { roughness: 0.22, metalness: 0.18 }),
+    -0.05,
+    waterCenterZ,
+    getMat(biome.waterStops[1], { roughness: 0.2, metalness: 0.16 }),
     false,
     true
   );
   waterMeshes.push(northWater);
 
-  // Sandy / rocky northern shoreline strip
+  // Lighter turquoise shallow coastal / river-shoal band along the camp bank
   addBox(
     root,
-    26,
-    0.06,
+    92,
+    0.02,
+    0.65,
+    0,
+    -0.002,
+    -3.76,
+    getMat(biome.waterStops[2], { roughness: 0.22, metalness: 0.12 }),
+    false,
+    true
+  );
+
+  // Animated white foam / current ripples on the water surface
+  [-3.8, -1.5, 0.9, 3.1].forEach((wx, idx) => {
+    const ripple = addBox(
+      root,
+      1.15,
+      0.015,
+      0.07,
+      wx,
+      0.012,
+      -4.15 - (idx % 2) * 0.55,
+      getMat(biome.foamColor, { roughness: 0.3 }),
+      false,
+      false
+    );
+    waveStrips.push(ripple);
+  });
+
+  // Sandy / rocky camp shoreline bank along z = -3.44 .. -3.22
+  addBox(
+    root,
+    92,
+    0.045,
     0.34,
     0,
-    -0.02,
-    -3.52,
+    0.002,
+    -3.38,
     getMat(biome.shoreStops[0], { roughness: 0.85 }),
     false,
     true
   );
 
+  // For River (Lv 1) and Mountain Stream (Lv 4), render a lush opposite northern riverbank with woods!
+  if (isRiverOrStream) {
+    addBox(
+      root,
+      92,
+      0.045,
+      0.32,
+      0,
+      0.002,
+      waterNorthEdge - 0.1,
+      getMat(biome.shoreStops[1], { roughness: 0.85 }),
+      false,
+      true
+    );
+    addBox(
+      root,
+      92,
+      0.42,
+      40,
+      0,
+      -0.2,
+      waterNorthEdge - 20.1,
+      getMat(biome.parcelGrassStripe, { roughness: 0.92 }),
+      false,
+      true
+    );
+    // Reeds & cattails along the riverbanks on Lv 1
+    if (biome.id === 'river') {
+      [-2.8, -1.9, -0.6, 1.2, 2.4, 3.2].forEach((rx) => {
+        addCyl(root, 0.04, 0.22, rx, 0.1, -3.52, getMat('#4d7c0f'));
+        addCyl(root, 0.055, 0.07, rx, 0.21, -3.52, getMat('#78350f'));
+      });
+      // Small wooden fishing/kayak jetty jutting into the river at x = -0.5
+      addBox(root, 0.32, 0.05, 0.72, -0.5, 0.035, -3.72, getMat('#9c6b3b'));
+      addCyl(root, 0.05, 0.16, -0.64, 0.06, -4.02, getMat('#5c3a1c'));
+      addCyl(root, 0.05, 0.16, -0.36, 0.06, -4.02, getMat('#5c3a1c'));
+    }
+    // Opposite-bank scenic forest
+    [-4.8, -3.1, -1.4, 0.4, 2.1, 3.9, 5.2].forEach((fx, idx) => {
+      const tr = createTreeClusterMesh(idx + 31, biome);
+      tr.position.set(fx, 0.01, waterNorthEdge - 0.85 - (idx % 2) * 0.6);
+      root.add(tr);
+    });
+  }
+
   // Decorative background pine/oak woods outside the 7x9 camp perimeter
   const outerTreeCoords = [
-    [-4.6, -2.5], [-5.2, -0.8], [-4.8, 1.4], [-5.4, 2.8],
-    [4.6, -2.2], [5.2, -0.4], [4.8, 1.8], [5.3, 2.9],
+    [-4.6, -2.5], [-5.2, -0.8], [-4.8, 1.4], [-5.4, 2.8], [-6.4, 0.4],
+    [4.6, -2.2], [5.2, -0.4], [4.8, 1.8], [5.3, 2.9], [6.4, 0.6],
     [-4.5, 5.2], [-2.4, 5.4], [2.5, 5.3], [4.6, 5.2]
   ];
   outerTreeCoords.forEach(([tx, tz], idx) => {
@@ -337,9 +435,9 @@ export function buildIsoTerrain(
   }
 
   // 4. Entrance Asphalt Highway (r = 8 => z = 4.0) + Barrier Gate + Star Signboard
-  addBox(root, 26, 0.03, 0.76, 0, 0.015, 4.0, getMat('#94a3b8'), false, true);
-  addBox(root, 26, 0.038, 0.64, 0, 0.02, 4.0, getMat('#475569'), false, true);
-  for (let dx = -9; dx <= 9; dx += 0.7) {
+  addBox(root, 92, 0.03, 0.76, 0, 0.015, 4.0, getMat('#94a3b8'), false, true);
+  addBox(root, 92, 0.038, 0.64, 0, 0.02, 4.0, getMat('#475569'), false, true);
+  for (let dx = -18; dx <= 18; dx += 0.7) {
     addBox(root, 0.32, 0.042, 0.03, dx, 0.022, 4.0, getMat('#f8fafc'), false, false);
   }
 
@@ -381,20 +479,23 @@ export function buildIsoTerrain(
     .reduce((sum, t) => sum + (t.building?.level || 0), 0);
 
   const boatSpots = [
-    { x: -1.6, z: -4.1, col: '#f97316' },
-    { x: 1.5, z: -4.25, col: '#38bdf8' },
-    { x: -0.2, z: -4.35, col: '#22c55e' },
-    { x: 2.6, z: -4.05, col: '#eab308' }
+    { x: -1.8, z: -4.35, col: '#f97316' },
+    { x: 1.4, z: -4.65, col: '#38bdf8' },
+    { x: 0.2, z: -4.25, col: '#22c55e' },
+    { x: 2.5, z: -4.55, col: '#eab308' }
   ];
-  const totalBoats = Math.min(boatSpots.length, 1 + rentalLevels);
+  const totalBoats = Math.min(boatSpots.length, 2 + rentalLevels);
   for (let i = 0; i < totalBoats; i++) {
     const sp = boatSpots[i];
-    boatGroups.push(addBoat3D(root, biome.boatVariant, sp.x, sp.z, sp.col));
+    const boat = addBoat3D(root, biome.boatVariant, sp.x, sp.z, sp.col);
+    boat.position.y = 0.01;
+    boatGroups.push(boat);
   }
 
   return {
     root,
     waterMeshes,
+    waveStrips,
     boatGroups,
     barrierPivot,
     barrierLampMat,

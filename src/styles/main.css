@@ -284,33 +284,53 @@ button:not(:disabled):active {
   box-shadow: 0 0 0 3px #162b1f;
 }
 
-.world-biome-pill {
+.world-water-sign {
   position: absolute;
-  left: max(0.65rem, env(safe-area-inset-left, 0px));
-  bottom: calc(5.7rem + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  pointer-events: none;
+  background: rgba(12, 74, 110, 0.62);
+  color: #e0f2fe;
+  border: 1.5px solid rgba(186, 230, 253, 0.55);
+  border-radius: 999px;
+  padding: 0.14rem 0.62rem;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.world-gate-sign {
+  position: absolute;
+  transform: translate(-50%, -100%);
   z-index: 9;
   pointer-events: none;
-  background: rgba(19, 36, 26, 0.86);
-  color: #faf5e8;
-  border: 1.5px solid rgba(245, 184, 65, 0.55);
-  border-radius: 999px;
-  padding: 0.22rem 0.68rem;
-  font-family: 'Fredoka', sans-serif;
-  font-size: 0.74rem;
-  font-weight: 700;
+  background: #6b3e1b;
+  color: #fef3c7;
+  border: 2px solid #e7cba0;
+  border-radius: 8px;
+  padding: 0.14rem 0.5rem;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.38rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  line-height: 1.05;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+}
+
+.world-gate-kicker {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
 }
 
 .world-gate-stars {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 0.76rem;
   color: #facc15;
   letter-spacing: 1px;
-}
-
-.world-biome-sep {
-  opacity: 0.55;
 }
 
 /* ================= WORLD-SPACE FLOATING MARKERS ABOVE 3D BUILDINGS ================= */
