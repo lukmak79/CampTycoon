@@ -210,9 +210,36 @@ function renderTopDownVehicleSVG(v: ActiveVehicle): string {
   `;
 }
 
+export interface VehicleRenderSnapshot {
+  id: number;
+  kind: TrafficEvent['vehicle'];
+  color: string;
+  x: number;
+  y: number;
+  angleDeg: number;
+  opacity: number;
+}
+
+export function getVisibleVehiclesSnapshot(): VehicleRenderSnapshot[] {
+  return vehicles
+    .filter((v) => v.delaySec <= 0)
+    .map((v) => ({
+      id: v.id,
+      kind: v.kind,
+      color: v.color,
+      x: v.x,
+      y: v.y,
+      angleDeg: v.angleDeg,
+      opacity: v.opacity
+    }));
+}
+
+export function isBarrierGateOpen(): boolean {
+  return barrierOpen;
+}
+
 export function updateAndRenderTraffic(dtSec: number, gameSpeed: number, motionAllowed: boolean): void {
   const layer = document.getElementById('layer-traffic');
-  if (!layer) return;
 
   if (!motionAllowed) {
     if (vehicles.length > 0 || barrierOpen) {
@@ -291,8 +318,10 @@ export function updateAndRenderTraffic(dtSec: number, gameSpeed: number, motionA
 
   setBarrierVisualState(anyNearGate);
 
-  layer.innerHTML = vehicles
-    .filter((v) => v.delaySec <= 0)
-    .map(renderTopDownVehicleSVG)
-    .join('');
+  if (layer) {
+    layer.innerHTML = vehicles
+      .filter((v) => v.delaySec <= 0)
+      .map(renderTopDownVehicleSVG)
+      .join('');
+  }
 }

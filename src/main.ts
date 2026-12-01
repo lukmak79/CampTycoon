@@ -13,6 +13,7 @@ import {
   resolveGienioPrank,
   type GienioPrank
 } from './config/gienio';
+import { claimReadyPhaseChest, getPhaseStatus } from './config/phases';
 import { MARKETING_DEFS, STAFF_DEFS } from './config/staffAndMarketing';
 import {
   acceptBookingById,
@@ -70,7 +71,6 @@ import {
 } from './engine/versionCheck';
 import { showToast, syncMapEveningState, updateHUD } from './render/hudRenderer';
 import { iconSvg } from './render/icons';
-import { renderMap, spawnFloatingPointText, spawnFloatingText } from './render/mapRenderer';
 import {
   closeModalDialog,
   initModalLightDismissFallback,
@@ -96,6 +96,7 @@ import {
 import {
   clearTraffic,
   enqueueTrafficEvents,
+  setActiveTrafficBiome,
   updateAndRenderTraffic
 } from './render/trafficSystem';
 import {
@@ -103,9 +104,19 @@ import {
   clearWalkers,
   updateAndRenderWalkers
 } from './render/walkerSystem';
+import {
+  initIsoWorld,
+  rebuildIsoScene,
+  renderIsoFrame,
+  resetIsoCamera,
+  spawnFloating3DText,
+  spawnFloatingViewportText,
+  stepIsoZoom,
+  syncWorldMarkersDOM
+} from './render3d/isoWorld';
 
 let state: GameState;
-let currentTab: TabId = 'map';
+let currentTab: TabId | null = null;
 let buildModeType: BuildingType | null = null;
 let mapZoomed = false;
 let gameSpeed = 1;
@@ -242,22 +253,23 @@ function openGienioEncounter(): void {
 
 function syncZoomButton(): void {
   const zoomBtn = document.getElementById('btn-zoom');
-  const stage = document.getElementById('map-stage');
-  if (stage) {
-    stage.dataset.zoomed = mapZoomed ? 'true' : 'false';
+  const viewport = document.getElementById('iso-viewport');
+  if (viewport) {
+    viewport.dataset.zoomed = mapZoomed ? 'true' : 'false';
   }
   if (zoomBtn) {
     zoomBtn.setAttribute('aria-pressed', mapZoomed ? 'true' : 'false');
     zoomBtn.setAttribute(
       'aria-label',
-      mapZoomed ? 'Oddal mapę kempingu' : 'Przybliż mapę kempingu'
+      mapZoomed ? 'Wyśrodkuj i oddal makietę 3D' : 'Przybliż makietę 3D'
     );
-    zoomBtn.innerHTML = iconSvg(mapZoomed ? 'zoomOut' : 'zoomIn', 'ui-icon');
+    zoomBtn.innerHTML = iconSvg(mapZoomed ? 'centerCam' : 'zoomIn', 'ui-icon');
   }
 }
 
 function refreshAllUI(): void {
-  renderMap(state, buildModeType);
+  setActiveTrafficBiome(getCurrentLocation(state).biome.id);
+  rebuildIsoScene(state, buildModeType);
   updateHUD(state, gameSpeed, buildModeType, currentTab);
   renderActiveTabPanel(state, currentTab, getMapExtraState());
   syncZoomButton();
@@ -269,36 +281,27 @@ function setGameSpeed(speed: number): void {
   updateHUD(state, gameSpeed, buildModeType, currentTab);
 }
 
-function switchTab(tab: TabId, focusTabBtn = false): void {
+function switchTab(tab: TabId | null, focusTabBtn = false): void {
   currentTab = tab;
-  if (tab !== 'map' && buildModeType) {
+  if (tab !== null && buildModeType) {
     buildModeType = null;
   }
   if (tab === 'office') {
     state.unreadReviews = false;
   }
 
-  const mapCol = document.getElementById('map-column');
-  const panelsCol = document.getElementById('panels-column');
-  if (mapCol) {
-    mapCol.dataset.mobileHidden = tab === 'map' ? 'false' : 'true';
-  }
-  if (panelsCol) {
-    panelsCol.dataset.mobileMapActive = tab === 'map' ? 'true' : 'false';
-  }
-
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('#main-tablist [role="tab"]');
-  tabButtons.forEach((btn) => {
-    const isSel = btn.dataset.tab === tab;
+  tabButtons.forEach((btn, idx) => {
+    const isSel = tab !== null && btn.dataset.tab === tab;
     btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
-    btn.tabIndex = isSel ? 0 : -1;
+    btn.tabIndex = isSel || (tab === null && idx === 0) ? 0 : -1;
     if (isSel && focusTabBtn) {
       btn.focus();
       btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   });
 
-  renderMap(state, buildModeType);
+  rebuildIsoScene(state, buildModeType);
   renderActiveTabPanel(state, currentTab, getMapExtraState());
   updateHUD(state, gameSpeed, buildModeType, currentTab);
 }
@@ -335,7 +338,7 @@ function handleTileActivation(index: number): void {
       };
 
       playSound('build', state.soundEnabled);
-      spawnFloatingText(state, index, `-${formatMoney(cost)}`, 'rose');
+      spawnFloating3DText(state, index, `-${formatMoney(cost)}`, 'rose');
       showToast(`Zbudowano obiekt: ${def.name}`, 'success');
       buildModeType = null;
       runMissionCheckWithFeedback();
@@ -498,18 +501,19 @@ function bindEvents(): void {
     const target = e.target as HTMLElement | null;
     if (!target) return;
 
-    // 1. Map Tile Click
-    const tileHit = target.closest<SVGRectElement>('.map-tile-hit');
+    // 1. Map Tile Hit Click (keyboard / assistive / test grid)
+    const tileHit = target.closest<HTMLElement>('.map-tile-hit');
     if (tileHit && tileHit.dataset.tileIndex !== undefined) {
       handleTileActivation(Number(tileHit.dataset.tileIndex));
       return;
     }
 
-    // 3. Bottom Tablist Click
+    // 3. Bottom Floating Dock Click (toggles drawer if clicking already open tab)
     const tabBtn = target.closest<HTMLButtonElement>('#main-tablist [role="tab"]');
     if (tabBtn && tabBtn.dataset.tab) {
       playSound('click', state.soundEnabled);
-      switchTab(tabBtn.dataset.tab as TabId, false);
+      const clicked = tabBtn.dataset.tab as TabId;
+      switchTab(currentTab === clicked ? null : clicked, false);
       return;
     }
 
@@ -524,14 +528,72 @@ function bindEvents(): void {
         closeModalDialog();
         break;
 
+      case 'close-drawer':
+        playSound('click', state.soundEnabled);
+        switchTab(null, false);
+        break;
+
+      case 'world-marker-click': {
+        const idx = Number(actionBtn.dataset.tileIndex);
+        if (!Number.isNaN(idx)) {
+          handleTileActivation(idx);
+        }
+        break;
+      }
+
+      case 'claim-phase-chest': {
+        const claimed = claimReadyPhaseChest(state);
+        if (claimed) {
+          playSound('cash', state.soundEnabled);
+          spawnFloatingViewportText(50, 22, `+${formatMoney(claimed.reward)}`, 'amber');
+          runMissionCheckWithFeedback();
+          refreshAllUI();
+          saveGameToStorage(state);
+          showToast(claimed.message, 'success');
+        } else {
+          playSound('click', state.soundEnabled);
+          const ph = getPhaseStatus(state);
+          if (ph.allPhasesClaimedOnLevel) {
+            showToast('Wszystkie 3 skrzynie etapowe na tej mapie zostały już odebrane!', 'info');
+          } else {
+            const pending = ph.steps
+              .filter((s) => !s.done)
+              .map((s) => s.label)
+              .join(' • ');
+            showToast(
+              `Etap ${ph.phaseNumber}/3 (${ph.phaseTitle}) - pozostało: ${pending}`,
+              'info'
+            );
+          }
+        }
+        break;
+      }
+
       case 'set-speed':
         playSound('click', state.soundEnabled);
         setGameSpeed(Number(actionBtn.dataset.speed || 1));
         break;
 
+      case 'cam-zoom-in':
+        playSound('click', state.soundEnabled);
+        mapZoomed = stepIsoZoom(0.24) > 1.05;
+        syncZoomButton();
+        break;
+
+      case 'cam-zoom-out':
+        playSound('click', state.soundEnabled);
+        mapZoomed = stepIsoZoom(-0.24) > 1.05;
+        syncZoomButton();
+        break;
+
       case 'toggle-zoom':
         playSound('click', state.soundEnabled);
         mapZoomed = !mapZoomed;
+        if (mapZoomed) {
+          stepIsoZoom(0.45);
+        } else {
+          resetIsoCamera();
+        }
         syncZoomButton();
         break;
 
@@ -619,7 +681,7 @@ function bindEvents(): void {
         }
         playSound('click', state.soundEnabled);
         buildModeType = bType;
-        switchTab('map', false);
+        switchTab(null, false);
         break;
       }
 
@@ -646,7 +708,7 @@ function bindEvents(): void {
         closeModalDialog();
         runMissionCheckWithFeedback();
         refreshAllUI();
-        spawnFloatingText(state, idx, `-${formatMoney(cost)}`, 'amber');
+        spawnFloating3DText(state, idx, `-${formatMoney(cost)}`, 'amber');
         saveGameToStorage(state);
         break;
       }
@@ -721,7 +783,7 @@ function bindEvents(): void {
         closeModalDialog();
         runMissionCheckWithFeedback();
         refreshAllUI();
-        spawnFloatingText(state, idx, `LVL ${b.level}!`, 'amber');
+        spawnFloating3DText(state, idx, `LVL ${b.level}!`, 'amber');
         showToast(`Ulepszono obiekt: ${def.levelNames[b.level - 1]}`, 'success');
         saveGameToStorage(state);
         break;
@@ -767,7 +829,7 @@ function bindEvents(): void {
               `Przyjęto rezerwację ${res.booking.parcelCode}! Zaliczka +${formatMoney(res.deposit)}`,
               'success'
             );
-            spawnFloatingText(state, res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
+            spawnFloating3DText(state, res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
             if (res.booking.startDay === state.day) {
               enqueueTrafficEvents(
                 [
@@ -876,6 +938,7 @@ function bindEvents(): void {
         state = createInitialState({
           ownerName: state.ownerName,
           unlockedTrophies: [...(state.unlockedTrophies || [])],
+          claimedPhaseChests: [...(state.claimedPhaseChests || [])],
           worldLevel: next.level,
           careerHistory: history,
           soundEnabled: state.soundEnabled,
@@ -884,11 +947,13 @@ function bindEvents(): void {
         });
         clearTraffic();
         clearWalkers();
+        resetIsoCamera();
+        mapZoomed = false;
         generateBookingRequest(state);
         playSound('cash', state.soundEnabled);
         closeModalDialog();
         runMissionCheckWithFeedback();
-        switchTab('map', false);
+        switchTab(null, false);
         refreshAllUI();
         saveGameToStorage(state);
         const p1Idx =
@@ -908,13 +973,14 @@ function bindEvents(): void {
         const res = claimActiveWalkerTip(state);
         if (!res) break;
         playSound('cash', state.soundEnabled);
-        spawnFloatingPointText(
+        spawnFloatingViewportText(
           res.xPct,
           res.yPct,
           res.message.match(/\+[\d\s]+zł/)?.[0] || '+Bonus',
           'amber'
         );
         runMissionCheckWithFeedback();
+        syncWorldMarkersDOM(state);
         updateHUD(state, gameSpeed, buildModeType, currentTab);
         updateAffordableButtonsInPlace(state);
         updateOpenModalAffordabilityInPlace(state);
@@ -980,7 +1046,7 @@ function bindEvents(): void {
         saveGameToStorage(state);
         closeModalDialog();
         playSound('cash', state.soundEnabled);
-        switchTab('map', false);
+        switchTab(null, false);
         refreshAllUI();
         showToast(`Wczytano zapis ze starszej wersji (Dzień ${state.day}).`, 'success');
         break;
@@ -1014,7 +1080,9 @@ function bindEvents(): void {
         saveGameToStorage(state);
         playSound('click', state.soundEnabled);
         closeModalDialog();
-        switchTab('map', false);
+        resetIsoCamera();
+        mapZoomed = false;
+        switchTab(null, false);
         refreshAllUI();
         enqueueTrafficEvents(
           [{ direction: 'in', vehicle: 'car', targetTileIndex: PARKING_TILE_INDEX }],
@@ -1147,12 +1215,18 @@ function bindEvents(): void {
   document.addEventListener('keydown', (e) => {
     if (e.isComposing || !isUnlocked) return;
 
-    // Escape cancels build mode when no modal is open
+    // Escape cancels build mode or closes open sheet drawer when no modal is open
     const dialog = document.getElementById('game-modal') as HTMLDialogElement | null;
-    if (e.key === 'Escape' && buildModeType && !dialog?.open) {
-      buildModeType = null;
-      refreshAllUI();
-      return;
+    if (e.key === 'Escape' && !dialog?.open) {
+      if (buildModeType) {
+        buildModeType = null;
+        refreshAllUI();
+        return;
+      }
+      if (currentTab !== null) {
+        switchTab(null, false);
+        return;
+      }
     }
 
     const activeEl = document.activeElement as HTMLElement | null;
@@ -1289,14 +1363,16 @@ function gameLoop(now: number): void {
         enqueueTrafficEvents(pulseRes.traffic, isMotionAllowed());
       }
       pulseRes.floating.forEach((f) =>
-        spawnFloatingText(state, f.tileIndex, f.text, f.tone)
+        spawnFloating3DText(state, f.tileIndex, f.text, f.tone)
       );
       pulseRes.toasts.forEach((t) => showToast(t.message, t.type));
       if (pulseRes.missionCompletedCount > 0) {
         playSound('cash', state.soundEnabled);
       }
       if (pulseRes.mapChanged) {
-        renderMap(state, buildModeType);
+        rebuildIsoScene(state, buildModeType);
+      } else {
+        syncWorldMarkersDOM(state);
       }
       if (
         (pulseRes.bookingsChanged && currentTab === 'bookings') ||
@@ -1340,6 +1416,10 @@ function gameLoop(now: number): void {
     }
   }
 
+  if (isUnlocked && state) {
+    renderIsoFrame(state, dt, isMotionAllowed());
+  }
+
   requestAnimationFrame(gameLoop);
 }
 
@@ -1355,6 +1435,7 @@ function bootstrap(): void {
     saveGameToStorage(state);
   }
 
+  initIsoWorld(handleTileActivation);
   initModalLightDismissFallback();
   bindEvents();
   refreshAllUI();
@@ -1362,22 +1443,6 @@ function bootstrap(): void {
   updateMonitor = startAutoUpdateMonitor((remoteId) => {
     showUpdateBanner(remoteId);
   });
-
-  // When rotating a tablet from landscape split-view (>=960px) to portrait (<960px),
-  // automatically show the Map tab so the campground map never disappears behind an open panel.
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const splitMql = window.matchMedia('(min-width: 960px)');
-    const handleViewportModeChange = (e: MediaQueryListEvent): void => {
-      if (!e.matches && currentTab !== 'map') {
-        switchTab('map', false);
-      } else {
-        refreshAllUI();
-      }
-    };
-    if (typeof splitMql.addEventListener === 'function') {
-      splitMql.addEventListener('change', handleViewportModeChange);
-    }
-  }
 
   if (loaded.migratedFromLegacy) {
     window.setTimeout(() => {

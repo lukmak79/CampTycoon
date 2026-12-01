@@ -44,6 +44,7 @@ export function createEmptyFinanceDay(day?: number): FinanceDay {
 export interface InitialStateOptions {
   ownerName?: string;
   unlockedTrophies?: string[];
+  claimedPhaseChests?: string[];
   worldLevel?: number;
   careerHistory?: CareerRecord[];
   soundEnabled?: boolean;
@@ -120,6 +121,7 @@ export function createInitialState(opts: InitialStateOptions = {}): GameState {
     worldLevel,
     careerHistory: opts.careerHistory ? [...opts.careerHistory] : [],
     unlockedTrophies: opts.unlockedTrophies ? [...opts.unlockedTrophies] : [],
+    claimedPhaseChests: opts.claimedPhaseChests ? [...opts.claimedPhaseChests] : [],
     money: loc.startMoney,
     emergencyDebt: 0,
     day: 1,
@@ -376,6 +378,9 @@ export function migrateSaveData(raw: Partial<GameState> & Record<string, unknown
     careerHistory: Array.isArray(raw.careerHistory) ? raw.careerHistory : [],
     unlockedTrophies: Array.isArray(raw.unlockedTrophies)
       ? raw.unlockedTrophies.filter((x): x is string => typeof x === 'string')
+      : [],
+    claimedPhaseChests: Array.isArray(raw.claimedPhaseChests)
+      ? raw.claimedPhaseChests.filter((x): x is string => typeof x === 'string')
       : [],
     money: rawMoney + rebalanceTopUp,
     emergencyDebt:

@@ -866,9 +866,14 @@ export function updateAffordableButtonsInPlace(state: GameState): void {
 
 export function renderActiveTabPanel(
   state: GameState,
-  activeTab: TabId,
+  activeTab: TabId | null,
   mapExtra?: MapPanelExtra
 ): void {
+  const drawer = document.getElementById('sheet-drawer');
+  if (drawer) {
+    drawer.hidden = activeTab === null;
+  }
+
   const mapPanel = document.getElementById('panel-map');
   const bookingsPanel = document.getElementById('panel-bookings');
   const buildPanel = document.getElementById('panel-build');
@@ -886,11 +891,7 @@ export function renderActiveTabPanel(
   (Object.keys(panels) as TabId[]).forEach((id) => {
     const el = panels[id];
     if (!el) return;
-    if (id === activeTab) {
-      el.hidden = false;
-    } else {
-      el.hidden = true;
-    }
+    el.hidden = id !== activeTab;
   });
 
   if (activeTab === 'map' && mapPanel) {

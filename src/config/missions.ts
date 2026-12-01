@@ -193,3 +193,84 @@ export const MISSIONS: MissionDef[] = [
     check: (s) => s.rating >= 4.8 && (s.stats.totalRevenue || 0) >= 160000
   }
 ];
+
+export interface MissionProgressInfo {
+  current: number;
+  target: number;
+  label: string;
+  pct: number;
+}
+
+export function getMissionProgress(state: GameState, missionIdx = state.missionIndex): MissionProgressInfo {
+  const m = MISSIONS[missionIdx];
+  if (!m) {
+    return { current: 1, target: 1, label: '30/30', pct: 100 };
+  }
+  if (m.check(state)) {
+    return { current: 1, target: 1, label: '1/1', pct: 100 };
+  }
+
+  const ratio = (cur: number, max: number, fmt?: string): MissionProgressInfo => {
+    const clamped = Math.max(0, Math.min(max, cur));
+    return {
+      current: clamped,
+      target: max,
+      label: fmt ?? `${Math.floor(clamped)}/${max}`,
+      pct: Math.min(100, Math.round((clamped / Math.max(1, max)) * 100))
+    };
+  };
+
+  switch (m.id) {
+    case 'm1':
+      return ratio(state.stats.acceptedBookings || 0, 1);
+    case 'm2':
+      return ratio(state.stats.treesCleared || 0, 1);
+    case 'm4':
+      return ratio(Object.values(state.staff).filter(Boolean).length, 1);
+    case 'm5':
+      return ratio(
+        state.grid.filter((t) => t.building && BUILDINGS[t.building.type].isParcel).length,
+        3
+      );
+    case 'm7':
+      return ratio(state.grid.filter((t) => t.building?.type === 'free_meadow').length, 3);
+    case 'm9':
+      return ratio(state.stats.acceptedBookings || 0, 6);
+    case 'm13':
+      return ratio(Object.values(state.staff).filter(Boolean).length, 2);
+    case 'm14': {
+      const hasBar = state.grid.some((t) => t.building?.type === 'bar') ? 1 : 0;
+      const hasRest = state.grid.some((t) => t.building?.type === 'restaurant') ? 1 : 0;
+      return ratio(hasBar + hasRest, 2);
+    }
+    case 'm17':
+      return ratio(state.grid.filter((t) => t.building?.type === 'sanitary').length, 2);
+    case 'm18':
+      return ratio(state.rating, 4.0, `${state.rating.toFixed(1)}/4.0`);
+    case 'm19':
+      return ratio(state.stats.treesCleared || 0, 4);
+    case 'm20':
+      return ratio(
+        state.grid.filter((t) => t.building && BUILDINGS[t.building.type].isParcel).length,
+        5
+      );
+    case 'm22':
+      return ratio(Object.values(state.staff).filter(Boolean).length, 4);
+    case 'm24': {
+      const rev = Math.round(state.stats.totalRevenue || 0);
+      return ratio(rev, 55000, `${Math.floor(rev / 1000)}k/55k`);
+    }
+    case 'm26':
+      return ratio(state.grid.filter((t) => t.building?.type === 'parcel_prem').length, 3);
+    case 'm27':
+      return ratio(state.stats.acceptedBookings || 0, 20);
+    case 'm29':
+      return ratio(Math.min(state.day / 25, state.money / 30000), 1, `D${state.day}/25`);
+    case 'm30': {
+      const rev = Math.round(state.stats.totalRevenue || 0);
+      return ratio(rev, 160000, `${Math.floor(rev / 1000)}k/160k`);
+    }
+    default:
+      return ratio(0, 1);
+  }
+}

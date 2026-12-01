@@ -139,6 +139,43 @@ export function claimActiveWalkerTip(
   };
 }
 
+export interface WalkerRenderSnapshot {
+  id: number;
+  x: number;
+  y: number;
+  dir: 1 | -1;
+  hatColor: string;
+  shirtColor: string;
+  bobPhase: number;
+}
+
+export function getWalkersSnapshot(): WalkerRenderSnapshot[] {
+  return walkers.map((w) => ({
+    id: w.id,
+    x: w.x,
+    y: w.y,
+    dir: w.dir,
+    hatColor: w.hatColor,
+    shirtColor: w.shirtColor,
+    bobPhase: w.bobPhase
+  }));
+}
+
+export function getActiveWalkerTipWorldAnchor(): {
+  label: string;
+  mapX: number;
+  mapY: number;
+} | null {
+  if (!activeTip) return null;
+  const carrier = walkers.find((w) => w.id === activeTip!.walkerId);
+  if (!carrier) return null;
+  return {
+    label: activeTip.label,
+    mapX: carrier.x,
+    mapY: carrier.y
+  };
+}
+
 export function updateAndRenderWalkers(
   state: GameState,
   biomeId: BiomePalette['id'],
@@ -148,7 +185,6 @@ export function updateAndRenderWalkers(
 ): void {
   const layer = document.getElementById('layer-walkers');
   const tipBtn = document.getElementById('walker-tip-btn') as HTMLButtonElement | null;
-  if (!layer) return;
 
   if (activeBiome !== biomeId) {
     activeBiome = biomeId;
@@ -219,19 +255,21 @@ export function updateAndRenderWalkers(
     }
   }
 
-  layer.innerHTML = walkers
-    .map((w) => {
-      const bobY = Math.sin(w.bobPhase) * 1.4;
-      const offsetSide = w.dir === 1 ? 4.5 : -4.5;
-      return `
-        <g transform="translate(${(w.x + offsetSide).toFixed(1)}, ${(w.y + bobY).toFixed(1)})" filter="url(#softShadow)">
-          <ellipse cx="0" cy="4" rx="5.5" ry="3.2" fill="rgba(15,23,42,0.32)"/>
-          <circle cx="0" cy="0" r="5.2" fill="${w.shirtColor}" stroke="#ffffff" stroke-width="1.1"/>
-          <circle cx="0" cy="-2.2" r="3.6" fill="${w.hatColor}" stroke="#1e293b" stroke-width="0.9"/>
-        </g>
-      `;
-    })
-    .join('');
+  if (layer) {
+    layer.innerHTML = walkers
+      .map((w) => {
+        const bobY = Math.sin(w.bobPhase) * 1.4;
+        const offsetSide = w.dir === 1 ? 4.5 : -4.5;
+        return `
+          <g transform="translate(${(w.x + offsetSide).toFixed(1)}, ${(w.y + bobY).toFixed(1)})" filter="url(#softShadow)">
+            <ellipse cx="0" cy="4" rx="5.5" ry="3.2" fill="rgba(15,23,42,0.32)"/>
+            <circle cx="0" cy="0" r="5.2" fill="${w.shirtColor}" stroke="#ffffff" stroke-width="1.1"/>
+            <circle cx="0" cy="-2.2" r="3.6" fill="${w.hatColor}" stroke="#1e293b" stroke-width="0.9"/>
+          </g>
+        `;
+      })
+      .join('');
+  }
 
   if (tipBtn) {
     const carrier = activeTip ? walkers.find((w) => w.id === activeTip!.walkerId) : undefined;

@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../config/buildings';
-import { MISSIONS } from '../config/missions';
+import { getMissionProgress, MISSIONS } from '../config/missions';
+import { getPhaseStatus } from '../config/phases';
 import { getSeasonStatusForDay } from '../config/seasons';
 import { WEATHERS } from '../config/staffAndMarketing';
 import { getActiveBookingForTile } from '../engine/bookings';
@@ -16,10 +17,14 @@ import type { BuildingType, GameState, TabId } from '../engine/types';
 import { iconSvg } from './icons';
 
 export function syncMapEveningState(state: GameState): void {
-  const stage = document.getElementById('map-stage');
-  if (stage) {
-    stage.dataset.evening =
-      state.dayProgress >= 0.72 || state.theme === 'night' ? 'true' : 'false';
+  const isEvening = state.dayProgress >= 0.72 || state.theme === 'night' ? 'true' : 'false';
+  const viewport = document.getElementById('iso-viewport');
+  if (viewport) {
+    viewport.dataset.evening = isEvening;
+  }
+  const legacyStage = document.getElementById('map-stage');
+  if (legacyStage) {
+    legacyStage.dataset.evening = isEvening;
   }
 }
 
@@ -27,7 +32,7 @@ export function updateHUD(
   state: GameState,
   gameSpeed: number,
   buildModeType: BuildingType | null,
-  currentTab: TabId
+  currentTab: TabId | null
 ): void {
   const loc = getCurrentLocation(state);
 
@@ -90,9 +95,9 @@ export function updateHUD(
     progressEl.style.width = `${pct}%`;
   }
 
+  const season = getSeasonStatusForDay(state.day);
   const seasonBadge = document.getElementById('hud-season-badge');
   if (seasonBadge) {
-    const season = getSeasonStatusForDay(state.day);
     if (season.active) {
       seasonBadge.dataset.active = 'true';
       seasonBadge.textContent = `TRWA: ${season.active.shortTag}`;
@@ -100,6 +105,20 @@ export function updateHUD(
       seasonBadge.dataset.active = 'false';
       const d = season.upcoming.daysUntil;
       seasonBadge.textContent = `Za ${d} ${d === 1 ? 'dzień' : 'dni'}: ${season.upcoming.festival.shortTag}`;
+    }
+  }
+
+  // Bottom dock promo timer pill (like the purple boost timer in the screenshot)
+  const promoPill = document.getElementById('dock-promo-pill');
+  if (promoPill) {
+    if (state.marketing) {
+      promoPill.hidden = false;
+      promoPill.textContent = `PROMO: ${state.marketing.daysLeft}d`;
+    } else if (season.active) {
+      promoPill.hidden = false;
+      promoPill.textContent = season.active.shortTag;
+    } else {
+      promoPill.hidden = true;
     }
   }
 
@@ -128,6 +147,39 @@ export function updateHUD(
     readyBadge.hidden = !canAdvanceLocation(state);
   }
 
+  // Phase Milestone Bar & Reward Chest
+  const phase = getPhaseStatus(state);
+  const phaseNumEl = document.getElementById('phase-num-label');
+  const phaseFillEl = document.getElementById('phase-fill');
+  const phaseStepTxt = document.getElementById('phase-step-text');
+  const check1 = document.getElementById('phase-check-1');
+  const check2 = document.getElementById('phase-check-2');
+  const chestBtn = document.getElementById('btn-phase-chest');
+
+  if (phaseNumEl) {
+    phaseNumEl.textContent = `${phase.phaseNumber}/3`;
+  }
+  if (phaseFillEl) {
+    const pct = Math.round((phase.completedSteps / phase.totalSteps) * 100);
+    phaseFillEl.style.width = `${pct}%`;
+  }
+  if (phaseStepTxt) {
+    phaseStepTxt.textContent = phase.allPhasesClaimedOnLevel
+      ? 'UKOŃCZONO'
+      : `${phase.completedSteps}/${phase.totalSteps}`;
+  }
+  if (check1) check1.dataset.done = phase.completedSteps >= 1 ? 'true' : 'false';
+  if (check2) check2.dataset.done = phase.completedSteps >= 2 ? 'true' : 'false';
+  if (chestBtn) {
+    chestBtn.dataset.ready = phase.chestReady ? 'true' : 'false';
+    chestBtn.setAttribute(
+      'aria-label',
+      phase.chestReady
+        ? `Odbierz Skrzynię Etapu ${phase.phaseNumber}/3 (+${formatMoney(phase.chestReward)})`
+        : `Etap ${phase.phaseNumber}/3 (${phase.phaseTitle}): wykonano ${phase.completedSteps} z 3 celów`
+    );
+  }
+
   // Speed buttons aria-pressed state
   [0, 1, 2].forEach((spd) => {
     const btn = document.getElementById(`btn-speed-${spd}`);
@@ -149,7 +201,7 @@ export function updateHUD(
     themeBtn.innerHTML = iconSvg(state.theme === 'night' ? 'sun' : 'moon', 'ui-icon');
   }
 
-  // Badges on tabs
+  // Badges on dock tabs
   const badgeBookings = document.getElementById('badge-bookings');
   if (badgeBookings) {
     if (state.pendingBookings.length > 0) {
@@ -165,7 +217,7 @@ export function updateHUD(
     badgeReviews.hidden = !state.unreadReviews;
   }
 
-  // Mission banner & build mode banner
+  // Floating Goal Card & Build Mode Banner
   const missionBar = document.getElementById('mission-bar');
   const buildBanner = document.getElementById('build-mode-banner');
 
@@ -188,25 +240,34 @@ export function updateHUD(
     if (!shouldHide) {
       const counter = document.getElementById('mission-counter');
       const text = document.getElementById('mission-text');
+      const fill = document.getElementById('mission-progress-fill');
+      const progLbl = document.getElementById('mission-progress-label');
       const m = MISSIONS[state.missionIndex];
+      const prog = getMissionProgress(state, state.missionIndex);
       if (counter) {
         counter.textContent = `Wyzwanie ${state.missionIndex + 1}/${MISSIONS.length} (+${formatMoney(m.reward)})`;
       }
       if (text) {
         text.textContent = m.text;
       }
+      if (fill) {
+        fill.style.width = `${prog.pct}%`;
+      }
+      if (progLbl) {
+        progLbl.textContent = prog.label;
+      }
     }
   }
 
-  // Sync SPA page title for current context
   const tabTitles: Record<TabId, string> = {
-    map: 'Mapa Kempingu',
+    map: 'Stan Pola',
     bookings: 'Rezerwacje Parceli',
     build: 'Katalog Budowy',
     manage: 'Cennik i Personel',
-    office: 'Biuro i Finanse'
+    office: 'Biuro i Puchary'
   };
-  document.title = `${tabTitles[currentTab]} | Camping Tycoon (${loc.shortName})`;
+  const titlePrefix = currentTab ? tabTitles[currentTab] : 'Makieta 3D';
+  document.title = `${titlePrefix} | Camping Tycoon 3D (${loc.shortName})`;
 }
 
 export function showToast(message: string, type: ToastNotice['type'] = 'info'): void {

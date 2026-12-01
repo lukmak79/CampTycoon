@@ -80,7 +80,10 @@ export type IconName =
   | 'backspace'
   | 'check'
   | 'alert'
-  | 'credit';
+  | 'credit'
+  | 'chest'
+  | 'cards'
+  | 'centerCam';
 
 export interface BiomePalette {
   id: 'river' | 'lake' | 'baltic' | 'mountains' | 'alps';
@@ -236,6 +239,7 @@ export interface GameState {
   worldLevel: number;
   careerHistory: CareerRecord[];
   unlockedTrophies: string[];
+  claimedPhaseChests: string[];
   money: number;
   emergencyDebt: number;
   day: number;

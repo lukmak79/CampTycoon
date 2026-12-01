@@ -38,7 +38,14 @@ export default defineConfig(({ command }) => {
       target: 'es2022',
       outDir: 'dist',
       assetsDir: 'assets',
-      sourcemap: false
+      sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-three': ['three']
+          }
+        }
+      }
     },
     test: {
       css: true

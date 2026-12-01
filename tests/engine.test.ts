@@ -3,6 +3,8 @@ import { GRID_COLS, GRID_ROWS, LEGACY_SAVE_KEYS, SAVE_KEY } from '../src/config/
 import { RANDOM_EVENT_IDS, resolveRandomEvent } from '../src/config/eventsAndReviews';
 import { GIENIO_PRANK_IDS, resolveGienioPrank } from '../src/config/gienio';
 import { LOCATIONS } from '../src/config/locations';
+import { getMissionProgress } from '../src/config/missions';
+import { claimReadyPhaseChest, getPhaseStatus } from '../src/config/phases';
 import { computeRoadRouteFromGate, isSegmentOnBiomeRoad } from '../src/config/roadNetworks';
 import { getSeasonStatusForDay } from '../src/config/seasons';
 import { evaluateNewTrophies } from '../src/config/trophies';
@@ -25,6 +27,7 @@ import {
   saveGameToStorage
 } from '../src/engine/state';
 import { checkForAppUpdate } from '../src/engine/versionCheck';
+import { mapToWorld, tileRCtoWorld } from '../src/render3d/isoCoords';
 import type { BookingRequest, Tile } from '../src/engine/types';
 
 class MemoryStorage implements Storage {
@@ -505,5 +508,33 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     runEndOfDay(crowded, () => 0.99);
     expect(crowded.rating).toBeLessThan(beforeRating);
     expect(crowded.reviews[0].text).toContain('kolejki pod prysznicami');
+  });
+
+  it('tracks 3-phase milestones, chest rewards, task progress ratios, and 3D world coordinate projection', () => {
+    const state = createInitialState({ ownerName: 'Łukasz', worldLevel: 1 });
+    expect(getPhaseStatus(state).phaseNumber).toBe(1);
+    expect(getPhaseStatus(state).chestReady).toBe(false);
+    expect(getMissionProgress(state, 0).label).toBe('0/1');
+
+    // Complete all 3 steps of Phase 1 (3rd parcel, 3rd meadow/glamping, and a Bar)
+    state.grid[22].building = { type: 'parcel_std', level: 1, broken: false, parcelCode: 'P3' };
+    state.grid[20].building = { type: 'free_meadow', level: 1, broken: false, campers: 1 };
+    state.grid[23].building = { type: 'bar', level: 1, broken: false };
+
+    const p1Ready = getPhaseStatus(state);
+    expect(p1Ready.phaseNumber).toBe(1);
+    expect(p1Ready.completedSteps).toBe(3);
+    expect(p1Ready.chestReady).toBe(true);
+
+    const cashBefore = state.money;
+    const claimed = claimReadyPhaseChest(state);
+    expect(claimed?.ok).toBe(true);
+    expect(state.money).toBe(cashBefore + p1Ready.chestReward);
+    expect(getPhaseStatus(state).phaseNumber).toBe(2);
+
+    // 3D world coordinate mapping aligns gate (350,805) to x=0 and center tile (4,3) to (0,0)
+    expect(mapToWorld(350, 450)).toEqual({ x: 0, z: 0 });
+    expect(tileRCtoWorld(4, 3)).toEqual({ x: 0, z: 0 });
+    expect(mapToWorld(350, 805).x).toBe(0);
   });
 });

@@ -50,7 +50,10 @@ const ICON_PATHS: Record<IconName, string> = {
   backspace: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><line x1="12" y1="9.5" x2="17" y2="14.5"/><line x1="17" y1="9.5" x2="12" y2="14.5"/>',
   check: '<polyline points="4.5,12.5 9.5,17.5 19.5,6.5"/>',
   alert: '<polygon points="12,3 22,20 2,20"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.5" r="0.8"/>',
-  credit: '<rect x="3" y="6" width="18" height="12" rx="2"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><line x1="7" y1="14.5" x2="11" y2="14.5"/>'
+  credit: '<rect x="3" y="6" width="18" height="12" rx="2"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><line x1="7" y1="14.5" x2="11" y2="14.5"/>',
+  chest: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l2-4h14l2 4"/><line x1="3" y1="13" x2="21" y2="13"/><rect x="10.5" y="11.5" width="3" height="4" rx="0.8"/>',
+  cards: '<rect x="3" y="5" width="12" height="15" rx="2"/><path d="M15 7h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9"/><circle cx="9" cy="11" r="2.2"/><path d="M6 17c.6-1.8 2-2.6 3-2.6s2.4.8 3 2.6"/>',
+  centerCam: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/>'
 };
 
 export function iconSvg(name: IconName, className = 'ui-icon'): string {

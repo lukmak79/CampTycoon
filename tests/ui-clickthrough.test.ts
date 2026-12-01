@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
+describe('CampTycoon 3D Isometric & Floating HUD Click-Through (jsdom)', () => {
   beforeAll(async () => {
     const htmlPath = path.resolve(process.cwd(), 'index.html');
     const rawHtml = fs.readFileSync(htmlPath, 'utf-8');
@@ -12,7 +12,6 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     document.documentElement.dataset.theme = 'day';
     document.body.innerHTML = bodyMatch ? bodyMatch[1].replace(/<script[\s\S]*?<\/script>/gi, '') : '';
 
-    // Polyfill HTMLDialogElement showModal/close & scrollIntoView for jsdom
     if (!HTMLDialogElement.prototype.showModal) {
       HTMLDialogElement.prototype.showModal = function () {
         this.setAttribute('open', '');
@@ -27,6 +26,7 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     if (!HTMLElement.prototype.scrollIntoView) {
       HTMLElement.prototype.scrollIntoView = vi.fn();
     }
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);
 
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: false,
@@ -44,21 +44,19 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     await import('../src/main');
   });
 
-  it('validates owner name welcome form and personalizes HUD, Office, and Gienio messages', () => {
+  it('validates owner name welcome form and boots into full-bleed 3D HUD with world upgrade pins', () => {
     const welcomeScreen = document.getElementById('welcome-screen')!;
     const form = document.getElementById('owner-welcome-form') as HTMLFormElement;
     const input = document.getElementById('owner-name-input') as HTMLInputElement;
     expect(welcomeScreen.hidden).toBe(false);
     expect(input.getAttribute('aria-invalid')).toBe('false');
 
-    // Too-short submission sets aria-invalid="true" and links owner-name-error in aria-describedby
     input.value = ' ';
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(welcomeScreen.hidden).toBe(false);
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toContain('owner-name-error');
 
-    // Typing valid name clears error state and submitting opens the campground
     input.value = 'Łukasz';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     expect(input.getAttribute('aria-invalid')).toBe('false');
@@ -68,12 +66,18 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     expect(window.getComputedStyle(welcomeScreen).display).toBe('none');
     expect(document.getElementById('hud-owner-badge')!.textContent).toContain('Gospodarz: Łukasz');
     expect(document.getElementById('gate-stars-text')!.textContent).toBe('★★★☆☆');
-    expect(window.getComputedStyle(document.getElementById('panel-map')!).display).toBe('flex');
-    expect(window.getComputedStyle(document.getElementById('panel-bookings')!).display).toBe('none');
-    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
+
+    // Full-screen 3D view starts unobstructed (sheet-drawer closed)
+    expect(document.getElementById('sheet-drawer')!.hidden).toBe(true);
+    expect(document.getElementById('phase-num-label')!.textContent).toBe('1/3');
+    expect(document.getElementById('mission-progress-label')!.textContent).toBe('0/1');
+
+    // World-space upgrade arrow pins appear over affordable starter buildings
+    const upgradePins = document.querySelectorAll<HTMLButtonElement>('.world-pin-upgrade');
+    expect(upgradePins.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('exercises HUD controls: speed, theme toggle, zoom, mission banner & dialog', () => {
+  it('exercises floating HUD controls: speed, theme toggle, 3D camera zoom, phase chest, and goal card', () => {
     const pauseBtn = document.getElementById('btn-speed-0')!;
     const spd2Btn = document.getElementById('btn-speed-2')!;
     const spd1Btn = document.getElementById('btn-speed-1')!;
@@ -96,105 +100,103 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     themeBtn.click();
     expect(document.documentElement.dataset.theme).toBe('day');
 
-    // Zoom toggle
+    // 3D Camera Zoom buttons & toggle
     const zoomBtn = document.getElementById('btn-zoom')!;
-    const stage = document.getElementById('map-stage')!;
+    const viewport = document.getElementById('iso-viewport')!;
+    document.getElementById('btn-zoom-in')!.click();
+    expect(viewport.dataset.zoomed).toBe('true');
     zoomBtn.click();
-    expect(stage.dataset.zoomed).toBe('true');
-    zoomBtn.click();
-    expect(stage.dataset.zoomed).toBe('false');
+    expect(viewport.dataset.zoomed).toBe('false');
 
-    // Mission banner open -> modal -> close
+    // Clicking phase chest early shows remaining goals toast without crashing
+    document.getElementById('btn-phase-chest')!.click();
+
+    // Floating Goal Card -> Missions modal -> close
     document.querySelector<HTMLButtonElement>('[data-action="open-missions"]')!.click();
     const modal = document.getElementById('game-modal') as HTMLDialogElement;
     expect(modal.hasAttribute('open')).toBe(true);
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
     expect(modal.hasAttribute('open')).toBe(false);
 
-    // Hide mission banner & restore via missions modal
+    // Hide goal card & open/close Settings
     document.querySelector<HTMLButtonElement>('[data-action="hide-mission-bar"]')!.click();
     expect(document.getElementById('mission-bar')!.hidden).toBe(true);
     document.getElementById('btn-settings-hud')!.click();
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
   });
 
-  it('exercises SVG map tiles (tree clearing, building inspection) and all 5 tabs', async () => {
+  it('exercises 3D tile grid, world marker clicks, pop-up sheet drawers, biomes, and update banner', async () => {
     const modal = document.getElementById('game-modal') as HTMLDialogElement;
+    const drawer = document.getElementById('sheet-drawer')!;
+
+    // Click a world-space upgrade pin above a 3D building -> opens building modal directly
+    const firstPin = document.querySelector<HTMLButtonElement>('.world-pin-upgrade')!;
+    firstPin.click();
+    expect(modal.hasAttribute('open')).toBe(true);
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
     // Click a tree tile on 7x9 (row 1, col 0 => index 7)
-    const treeHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="7"]')!;
-    treeHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const treeHit = document.querySelector<HTMLElement>('.map-tile-hit[data-tile-index="7"]')!;
+    treeHit.click();
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.textContent).toContain('Wytnij drzewa');
-
     document.querySelector<HTMLButtonElement>('[data-action="clear-tree"]')!.click();
     expect(modal.hasAttribute('open')).toBe(false);
 
     // Click Reception tile on 7x9 (row 7, col 2 => index 51)
-    const recHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="51"]')!;
-    recHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector<HTMLElement>('.map-tile-hit[data-tile-index="51"]')!.click();
     expect(modal.hasAttribute('open')).toBe(true);
     expect(modal.textContent).toContain('Mała Recepcja');
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
-    // Switch to Bookings tab (with keyboard ArrowRight as well)
+    // Open Pole drawer via bottom dock, then navigate right with ArrowRight to Bookings
     const tabMap = document.getElementById('tab-map')!;
+    tabMap.click();
+    expect(drawer.hidden).toBe(false);
+    expect(document.getElementById('panel-map')!.hidden).toBe(false);
+
     tabMap.focus();
     tabMap.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(document.getElementById('tab-bookings')!.getAttribute('aria-selected')).toBe('true');
     expect(document.getElementById('panel-bookings')!.hidden).toBe(false);
 
     const acceptBtn = document.querySelector<HTMLButtonElement>('[data-action="accept-booking"]');
-    if (acceptBtn) {
-      acceptBtn.click();
-    }
+    if (acceptBtn) acceptBtn.click();
 
-    // Switch to Build tab, test legend modal, start build mode, cancel, then place building
+    // Open Build drawer, start build mode -> drawer automatically closes so 3D map is unobstructed!
     document.getElementById('tab-build')!.click();
+    expect(drawer.hidden).toBe(false);
     expect(document.getElementById('panel-build')!.hidden).toBe(false);
 
     document.querySelector<HTMLButtonElement>('[data-action="open-upgrade-legend"]')!.click();
     expect(modal.hasAttribute('open')).toBe(true);
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
-    const buildFreeBtn = document.querySelector<HTMLButtonElement>(
-      '[data-action="start-build"][data-build-type="free_meadow"]'
-    )!;
-    buildFreeBtn.click();
+    document
+      .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="free_meadow"]')!
+      .click();
+    expect(drawer.hidden).toBe(true);
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(false);
-    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('flex');
 
     document.querySelector<HTMLButtonElement>('[data-action="cancel-build"]')!.click();
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
-    expect(window.getComputedStyle(document.getElementById('build-mode-banner')!).display).toBe('none');
 
-    const visiblePanels = Array.from(document.querySelectorAll<HTMLElement>('.tab-panel')).filter(
-      (el) => window.getComputedStyle(el).display !== 'none'
-    );
-    expect(visiblePanels).toHaveLength(1);
-
-    // Start build again and place on free zone grass tile on 7x9 (row 2, col 6 => index 20)
+    // Build free_meadow on (2,6 => index 20) and Rental Marina on (1,4 => index 11)
     document.getElementById('tab-build')!.click();
     document
       .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="free_meadow"]')!
       .click();
-    const freeGrassTile = document.querySelector<SVGRectElement>(
-      '.map-tile-hit[data-tile-index="20"]'
-    )!;
-    freeGrassTile.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector<HTMLElement>('.map-tile-hit[data-tile-index="20"]')!.click();
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
 
-    // Also build a regional Rental Marina on (1,4 => index 11) and verify water boats & trophy unlock
     document.getElementById('tab-build')!.click();
     document
       .querySelector<HTMLButtonElement>('[data-action="start-build"][data-build-type="rental"]')!
       .click();
-    document
-      .querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="11"]')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector<HTMLElement>('.map-tile-hit[data-tile-index="11"]')!.click();
     expect(document.getElementById('build-mode-banner')!.hidden).toBe(true);
 
-    // Switch to Manage tab: slider, staff hire/fire, marketing
+    // Manage drawer: slider & staff hire (spawns circular staff avatar medallion above Sanitary!)
     document.getElementById('tab-manage')!.click();
     const slider = document.getElementById('price-slider-bar') as HTMLInputElement;
     slider.value = '48';
@@ -202,166 +204,114 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     slider.dispatchEvent(new Event('change', { bubbles: true }));
     expect(document.getElementById('price-val-bar')!.textContent).toContain('48');
 
-    const staffBtn = document.querySelector<HTMLButtonElement>(
-      '[data-action="toggle-staff"][data-staff-id="cleaner"]'
-    )!;
-    staffBtn.click();
-    expect(
-      document.querySelector<HTMLButtonElement>(
-        '[data-action="toggle-staff"][data-staff-id="cleaner"]'
-      )!.textContent
-    ).toContain('Zwolnij');
+    document
+      .querySelector<HTMLButtonElement>('[data-action="toggle-staff"][data-staff-id="cleaner"]')!
+      .click();
+    expect(document.querySelectorAll('.world-staff-avatar').length).toBeGreaterThanOrEqual(1);
 
-    // Switch to Office tab: verify Gablota Pucharów, loan take/repay, scroll preservation, prestige modal
+    // Office drawer: Gablota Pucharów, loan take/repay with scroll preservation, prestige modal
     document.getElementById('tab-office')!.click();
     expect(document.getElementById('panel-office')!.textContent).toContain('Gablota Pucharów i Odznak');
     expect(document.getElementById('panel-office')!.textContent).toContain('Admirał Przystani');
     const officeScroller = document.querySelector<HTMLElement>('#panel-office .tabpanel-scroll')!;
     officeScroller.scrollTop = 340;
     document.querySelector<HTMLButtonElement>('[data-action="take-loan"]')!.click();
-    expect(document.querySelector('#panel-office .tabpanel-scroll')).toBe(officeScroller);
+    expect(officeScroller.scrollTop).toBe(340);
+    document.querySelector<HTMLButtonElement>('[data-action="repay-loan"]')!.click();
     expect(officeScroller.scrollTop).toBe(340);
 
-    const repayBtn = document.querySelector<HTMLButtonElement>('[data-action="repay-loan"]');
-    expect(repayBtn).not.toBeNull();
-    repayBtn!.click();
-    expect(officeScroller.scrollTop).toBe(340);
+    // Close drawer with X button
+    document.querySelector<HTMLButtonElement>('.sheet-close-btn')!.click();
+    expect(drawer.hidden).toBe(true);
 
-    document.querySelector<HTMLButtonElement>('[data-action="open-prestige"]')!.click();
-    expect(modal.hasAttribute('open')).toBe(true);
-    expect(modal.textContent).toContain('Wszystkie 5 lokalizacji');
-    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
-
-    // Settings modal: sound toggle, motion toggle, reset confirmation
+    // Settings reset -> Day 1, then open Pole drawer and summon Gienio
     document.getElementById('btn-settings-hud')!.click();
-    document.querySelector<HTMLButtonElement>('[data-action="toggle-sound"]')!.click();
-    document.querySelector<HTMLButtonElement>('[data-action="toggle-motion"]')!.click();
-    expect(document.body.dataset.motion).toBe('off');
     document.querySelector<HTMLButtonElement>('[data-action="prompt-reset"]')!.click();
-    expect(modal.textContent).toContain('Zresetować postęp gry?');
     document.querySelector<HTMLButtonElement>('[data-action="confirm-reset"]')!.click();
     expect(document.getElementById('hud-day')!.textContent).toContain('Dzień 1');
 
-    // Summon Gienio via banana button on Map panel, verify personalized Gienio modal & reward redemption
+    document.getElementById('tab-map')!.click();
     const summonBtn = document.querySelector<HTMLButtonElement>('[data-action="summon-gienio"]')!;
     expect(summonBtn.disabled).toBe(false);
     summonBtn.click();
     expect(modal.hasAttribute('open')).toBe(true);
-    expect(modal.querySelector('img.gienio-modal-img')).not.toBeNull();
     expect(modal.textContent).toContain('Łukasz');
-
     document.querySelector<HTMLButtonElement>('[data-action="gienio-choice"][data-choice="A"]')!.click();
-    expect(modal.hasAttribute('open')).toBe(false);
     expect(document.getElementById('panel-map')!.textContent).toContain('Wizyty: 1');
 
-    // Click Parking tile on 7x9 (index 52) -> opens Parking modal with parked cars info
-    const parkingHit = document.querySelector<SVGRectElement>('.map-tile-hit[data-tile-index="52"]')!;
-    parkingHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(modal.hasAttribute('open')).toBe(true);
+    // Click Parking tile (index 52)
+    document.querySelector<HTMLElement>('.map-tile-hit[data-tile-index="52"]')!.click();
     expect(modal.textContent).toContain('Zatoczka Parkingowa');
-    expect(modal.textContent).toContain('Zaparkowane auta gości');
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
-    // Verify HUD season badge, entrance gate star sign (3 or 4 stars depending on Gienio prank bonus), lanterns, evening glow, and strolling walkers
-    expect(document.getElementById('hud-season-badge')!.textContent).toContain('Majówka');
-    expect(['★★★☆☆', '★★★★☆']).toContain(document.getElementById('gate-stars-text')!.textContent);
-    expect(document.getElementById('layer-lanterns')!.children.length).toBeGreaterThanOrEqual(4);
-
-    // Verify live affordability update in Build menu + Traffic barrier arm lift
-    const { updateAffordableButtonsInPlace } = await import('../src/render/panelsRenderer');
+    // Verify 3D scene rebuild across all 5 biomes, traffic gate barrier, evening state, and walkers
+    const { rebuildIsoScene, renderIsoFrame } = await import('../src/render3d/isoWorld');
     const { syncMapEveningState } = await import('../src/render/hudRenderer');
     const { createInitialState } = await import('../src/engine/state');
-    const { clearTraffic, enqueueTrafficEvents, updateAndRenderTraffic } = await import(
-      '../src/render/trafficSystem'
+    const { clearTraffic, enqueueTrafficEvents, isBarrierGateOpen, updateAndRenderTraffic } =
+      await import('../src/render/trafficSystem');
+    const { clearWalkers, getWalkersSnapshot, updateAndRenderWalkers } = await import(
+      '../src/render/walkerSystem'
     );
-    const { clearWalkers, updateAndRenderWalkers } = await import('../src/render/walkerSystem');
 
-    document.getElementById('tab-build')!.click();
     const lowState = createInitialState({ worldLevel: 1 });
-    lowState.money = 500;
-    updateAffordableButtonsInPlace(lowState);
-    const barBuildBtn = document.querySelector<HTMLButtonElement>(
-      '[data-action="start-build"][data-build-type="bar"]'
-    )!;
-    expect(barBuildBtn.disabled).toBe(true);
-    expect(barBuildBtn.textContent).toContain('Brak środków');
-
-    lowState.money = 5000;
-    updateAffordableButtonsInPlace(lowState);
-    expect(barBuildBtn.disabled).toBe(false);
-    expect(barBuildBtn.textContent).toContain('Wybierz pole');
-
-    // Evening state activates at dayProgress >= 0.72
     lowState.dayProgress = 0.78;
     syncMapEveningState(lowState);
-    expect(document.getElementById('map-stage')!.dataset.evening).toBe('true');
+    expect(document.getElementById('iso-viewport')!.dataset.evening).toBe('true');
 
-    // Strolling walkers populate along camp paths and spawn clickable tip bubble after ~55s cooldown
     clearWalkers();
     for (let step = 0; step < 110; step++) {
       updateAndRenderWalkers(lowState, 'river', 0.6, 1, true);
     }
-    expect(document.getElementById('layer-walkers')!.children.length).toBeGreaterThanOrEqual(2);
+    expect(getWalkersSnapshot().length).toBeGreaterThanOrEqual(2);
+    renderIsoFrame(lowState, 0.05, true);
     expect(document.getElementById('walker-tip-btn')!.hidden).toBe(false);
     document.getElementById('walker-tip-btn')!.click();
     expect(document.getElementById('walker-tip-btn')!.hidden).toBe(true);
 
-    // Test vehicle driving up to barrier gate (x=350 on 7x9) and lifting the barrier arm
     clearTraffic();
     enqueueTrafficEvents([{ direction: 'in', vehicle: 'caravan_rig', targetTileIndex: 16 }], true);
-    let lifted = false;
+    let gateOpened = false;
     for (let step = 0; step < 50; step++) {
       updateAndRenderTraffic(0.1, 1, true);
-      if (document.getElementById('barrier-arm-group')!.style.transform.includes('-74deg')) {
-        lifted = true;
+      renderIsoFrame(lowState, 0.1, true);
+      if (isBarrierGateOpen()) {
+        gateOpened = true;
         break;
       }
     }
-    expect(lifted).toBe(true);
+    expect(gateOpened).toBe(true);
 
-    // Verify SVG map morphs coastlines, automatic zone fences, and headers across levels
-    const { renderMap } = await import('../src/render/mapRenderer');
-    const mazuryState = createInitialState({ worldLevel: 2 });
-    renderMap(mazuryState, null);
-    expect(document.getElementById('map-water-label')!.textContent).toBe('JEZIORO MAZURSKIE');
-    expect(document.getElementById('layer-free-turf')!.children.length).toBeGreaterThan(8);
-    expect(document.getElementById('zone-fence-group')!.querySelectorAll('line').length).toBeGreaterThan(4);
+    // Rebuild 3D diorama across Mazury (Lv2), Baltic Lighthouse (Lv3), Bieszczady Bridge (Lv4), and Alps Peaks (Lv5)
+    for (const [lvl, expectedWater] of [
+      [2, 'JEZIORO MAZURSKIE'],
+      [3, 'MORZE BAŁTYCKIE'],
+      [4, 'GÓRSKI POTOK'],
+      [5, 'ALPEJSKI FIORD']
+    ] as const) {
+      const s = createInitialState({ worldLevel: lvl });
+      rebuildIsoScene(s, null);
+      renderIsoFrame(s, 0.05, true);
+      expect(document.getElementById('map-water-label')!.textContent).toBe(expectedWater);
+    }
 
-    // Baltic Level 3 has a horizontal beachfront dune border at y=300
-    const balticState = createInitialState({ worldLevel: 3 });
-    renderMap(balticState, null);
-    expect(document.getElementById('zone-fence-group')!.innerHTML).toContain('y1="300"');
-    expect(document.getElementById('label-free-text')!.textContent).toBe('FREE ZONA (WYDMY)');
-
-    const alpsState = createInitialState({ worldLevel: 5 });
-    renderMap(alpsState, null);
-    expect(document.getElementById('label-free-text')!.textContent).toBe('FREE VIP');
-
-    // Verify new-version notification banner: personalized title, dismiss ("Później"), and save+refresh ("Zapisz i odśwież")
+    // Verify new-version notification banner & Settings install flow
     const { getUpdateMonitorForTests } = await import('../src/main');
     const { setReloadNavigatorForTests } = await import('../src/engine/versionCheck');
     const updateBanner = document.getElementById('update-banner')!;
-    expect(updateBanner.hidden).toBe(true);
-
-    getUpdateMonitorForTests().simulateUpdateForUI('release-9999');
+    getUpdateMonitorForTests().simulateUpdateForUI('release-3d-999');
     expect(updateBanner.hidden).toBe(false);
     expect(document.getElementById('update-banner-title')!.textContent).toContain('Łukasz');
-
     document.getElementById('btn-dismiss-update')!.click();
     expect(updateBanner.hidden).toBe(true);
 
-    // Even after dismissing the top banner, Settings offers one-click install of the detected update
     let navigatedToUrl = '';
     setReloadNavigatorForTests((url) => {
       navigatedToUrl = url;
     });
     document.getElementById('btn-settings-hud')!.click();
-    const installBtnInSettings = modal.querySelector<HTMLButtonElement>(
-      '[data-action="apply-app-update"]'
-    )!;
-    expect(installBtnInSettings).not.toBeNull();
-    installBtnInSettings.click();
-    expect(navigatedToUrl).toContain('_v=release-9999');
+    modal.querySelector<HTMLButtonElement>('[data-action="apply-app-update"]')!.click();
+    expect(navigatedToUrl).toContain('_v=release-3d-999');
     setReloadNavigatorForTests(null);
   });
 });

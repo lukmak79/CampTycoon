@@ -4,7 +4,7 @@ export const GRID_COLS = 7;
 export const GRID_ROWS = 9;
 export const FREE_ZONE_START_COL = 5;
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const SAVE_KEY = 'camping_tycoon_v6';
 export const LEGACY_SAVE_KEYS = [
   'camping_tycoon_v5',
