@@ -303,7 +303,7 @@ export function syncWorldMarkersDOM(state: GameState, force = false): void {
 
   currentMarkers = computeBuildingMarkers(state, roofHeights);
   const sig = currentMarkers
-    .map((m) => `${m.tileIndex}:${m.shortLabel}:${m.pinKind || '-'}:${m.staffIcon || '-'}`)
+    .map((m) => `${m.tileIndex}:${m.pinKind || '-'}:${m.staffIcon || '-'}`)
     .join('|');
 
   if (force || sig !== lastMarkersSignature) {
@@ -324,7 +324,7 @@ function updateProjectedMarkerPositions(): void {
     const m = currentMarkers.find((item) => item.tileIndex === idx);
     if (!m) return;
     const { x, z } = tileIndexToWorld(idx);
-    const pos = projectWorldToViewportPct(x, 0.05, z + 0.36);
+    const pos = projectWorldToViewportPct(x, Math.min(0.36, m.roofY * 0.65), z + 0.14);
     if (!pos.visible) {
       el.style.opacity = '0';
       return;

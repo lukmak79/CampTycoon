@@ -3,6 +3,7 @@ import type {
   ActiveBooking,
   BiomePalette,
   BuildingInstance,
+  BuildingType,
   VehicleType
 } from '../engine/types';
 import {
@@ -14,11 +15,87 @@ import {
 
 // Reusable unit primitives (scaled per mesh -> zero runtime GPU geometry leaks!)
 export const GEO_BOX = new THREE.BoxGeometry(1, 1, 1);
+export const GEO_PLANE = new THREE.PlaneGeometry(1, 1);
 export const GEO_CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
 export const GEO_CONE = new THREE.ConeGeometry(0.5, 1, 12);
 export const GEO_PYRAMID = new THREE.ConeGeometry(0.72, 1, 4);
 export const GEO_SPHERE = new THREE.SphereGeometry(0.5, 12, 10);
 export const GEO_DOME = new THREE.IcosahedronGeometry(0.5, 1);
+
+const BUILDING_SIGN_SPECS: Record<
+  BuildingType,
+  { label: string; bg: string; border: string; fg: string }
+> = {
+  reception: { label: 'RECEPCJA', bg: '#7c2d12', border: '#fed7aa', fg: '#fffbeb' },
+  parking: { label: 'PARKING', bg: '#1e293b', border: '#94a3b8', fg: '#f8fafc' },
+  parcel_std: { label: 'PARCELA', bg: '#14532d', border: '#86efac', fg: '#f0fdf4' },
+  parcel_prem: { label: 'PREMIUM', bg: '#1e3a8a', border: '#fde047', fg: '#fef9c3' },
+  glamping: { label: 'GLAMPING', bg: '#581c87', border: '#e9d5ff', fg: '#faf5ff' },
+  free_meadow: { label: 'FREE ZONA', bg: '#365314', border: '#bef264', fg: '#f7fee7' },
+  rental: { label: 'PRZYSTAŃ', bg: '#0c4a6e', border: '#7dd3fc', fg: '#f0f9ff' },
+  sanitary: { label: 'SANITARIATY', bg: '#0f766e', border: '#99f6e4', fg: '#f0fdfa' },
+  bar: { label: 'BAR', bg: '#991b1b', border: '#fecaca', fg: '#fef2f2' },
+  restaurant: { label: 'RESTAURACJA', bg: '#78350f', border: '#fde68a', fg: '#fffbeb' },
+  shop: { label: 'SKLEPIK', bg: '#166534', border: '#bbf7d0', fg: '#f0fdf4' },
+  playground: { label: 'RELAKS', bg: '#9a3412', border: '#fed7aa', fg: '#fff7ed' }
+};
+
+const signFaceMatCache = new Map<string, THREE.MeshBasicMaterial>();
+
+function getSignFaceMaterial(type: BuildingType): THREE.MeshBasicMaterial {
+  const cached = signFaceMatCache.get(type);
+  if (cached) return cached;
+
+  const spec = BUILDING_SIGN_SPECS[type];
+  let mat: THREE.MeshBasicMaterial;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = spec.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = spec.border;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+      ctx.fillStyle = spec.fg;
+      ctx.font = 'bold 30px Fredoka, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spec.label, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 20);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      mat = new THREE.MeshBasicMaterial({ map: tex });
+    } else {
+      mat = new THREE.MeshBasicMaterial({ color: spec.bg });
+    }
+  } else {
+    mat = new THREE.MeshBasicMaterial({ color: spec.bg });
+  }
+
+  signFaceMatCache.set(type, mat);
+  return mat;
+}
+
+function addBuildingSign3D(parent: THREE.Object3D, type: BuildingType): void {
+  const signGroup = new THREE.Group();
+  signGroup.position.set(0, 0.1, 0.4);
+  signGroup.rotation.x = -0.65;
+
+  const backing = new THREE.Mesh(GEO_BOX, getMat('#5c3a1c'));
+  backing.scale.set(0.68, 0.17, 0.025);
+  backing.castShadow = true;
+  signGroup.add(backing);
+
+  const face = new THREE.Mesh(GEO_PLANE, getSignFaceMaterial(type));
+  face.scale.set(0.64, 0.15, 1);
+  face.position.z = 0.014;
+  signGroup.add(face);
+
+  parent.add(signGroup);
+}
 
 export function addBox(
   parent: THREE.Object3D,
@@ -512,6 +589,8 @@ export function createBuilding3DMesh(
       break;
     }
   }
+
+  addBuildingSign3D(g, b.type);
 
   return { group: g, roofAnchorY: roofY };
 }
