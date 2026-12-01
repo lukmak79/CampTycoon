@@ -3,6 +3,7 @@ import './styles/main.css';
 import { playSound } from './audio/sound';
 import { BUILDINGS } from './config/buildings';
 import {
+  BANANA_SUMMON_COOLDOWN_DAYS,
   DAY_DURATION_SEC,
   PULSE_INTERVAL_SEC
 } from './config/constants';
@@ -117,11 +118,11 @@ let speedBeforeEvent = 1;
 
 let activeGienioPrank: GienioPrank | null = null;
 let gienioModalOpen = false;
-let gienioCooldownSec = 12;
+let gienioCooldownSec = 115;
 let gienioHideSec = 0;
 let lastGienioId = '';
-let lastBananaSummonDay = 0;
-let ambientTrafficSec = 20;
+let lastBananaSummonDay = -10;
+let ambientTrafficSec = 24;
 let updateMonitor: UpdateMonitorHandle;
 
 export function getUpdateMonitorForTests(): UpdateMonitorHandle {
@@ -177,10 +178,16 @@ function isMotionAllowed(): boolean {
   return true;
 }
 
-function getMapExtraState(): { gienioPeeking: boolean; canSummonGienio: boolean } {
+function getMapExtraState(): {
+  gienioPeeking: boolean;
+  canSummonGienio: boolean;
+  nextBananaDay: number;
+} {
+  const nextBananaDay = lastBananaSummonDay + BANANA_SUMMON_COOLDOWN_DAYS;
   return {
     gienioPeeking: Boolean(activeGienioPrank && !gienioModalOpen),
-    canSummonGienio: Boolean(state && state.day !== lastBananaSummonDay && !activeGienioPrank)
+    canSummonGienio: Boolean(state && state.day >= nextBananaDay && !activeGienioPrank),
+    nextBananaDay
   };
 }
 
@@ -891,7 +898,7 @@ function bindEvents(): void {
           isMotionAllowed()
         );
         showToast(
-          `Gratulacje, ${getOwnerAddress(state)}! Otwarto nową lokalizację: ${next.name} (prestiż +${(next.level - 1) * 12}%)`,
+          `Gratulacje, ${getOwnerAddress(state)}! Otwarto nową lokalizację: ${next.name} (prestiż +${(next.level - 1) * 10}%)`,
           'success'
         );
         break;
@@ -998,8 +1005,8 @@ function bindEvents(): void {
         });
         activeGienioPrank = null;
         gienioModalOpen = false;
-        gienioCooldownSec = 10;
-        lastBananaSummonDay = 0;
+        gienioCooldownSec = 115;
+        lastBananaSummonDay = -10;
         clearTraffic();
         clearWalkers();
         generateBookingRequest(state);
@@ -1018,7 +1025,7 @@ function bindEvents(): void {
       }
 
       case 'summon-gienio': {
-        if (state.day === lastBananaSummonDay || activeGienioPrank) break;
+        if (state.day < lastBananaSummonDay + BANANA_SUMMON_COOLDOWN_DAYS || activeGienioPrank) break;
         lastBananaSummonDay = state.day;
         spawnGienioVisit(true);
         break;
@@ -1043,7 +1050,7 @@ function bindEvents(): void {
         state.stats.gienioVisits = (state.stats.gienioVisits || 0) + 1;
         activeGienioPrank = null;
         gienioModalOpen = false;
-        gienioCooldownSec = 32 + Math.random() * 20;
+        gienioCooldownSec = 165 + Math.random() * 75;
         playSound('cash', state.soundEnabled);
         closeModalDialog();
         setGameSpeed(speedBeforeEvent || 1);
@@ -1211,7 +1218,7 @@ function bindEvents(): void {
     if (gienioModalOpen) {
       gienioModalOpen = false;
       activeGienioPrank = null;
-      gienioCooldownSec = 30;
+      gienioCooldownSec = 160;
       syncGienioPeekWidget();
       setGameSpeed(speedBeforeEvent || 1);
       if (currentTab === 'map') {
@@ -1238,7 +1245,7 @@ function gameLoop(now: number): void {
         gienioHideSec -= dt;
         if (gienioHideSec <= 0) {
           activeGienioPrank = null;
-          gienioCooldownSec = 34 + Math.random() * 20;
+          gienioCooldownSec = 165 + Math.random() * 75;
           syncGienioPeekWidget();
           if (currentTab === 'map') {
             renderActiveTabPanel(state, currentTab, getMapExtraState());

@@ -31,13 +31,13 @@ const SHIRT_COLORS = ['#0284c7', '#16a34a', '#dc2626', '#9333ea', '#d97706', '#0
 let walkers: StrollingWalker[] = [];
 let activeBiome: BiomePalette['id'] = 'river';
 let activeTip: ActiveWalkerTip | null = null;
-let tipCooldownSec = 14;
+let tipCooldownSec = 55;
 let nextWalkerId = 1;
 
 export function clearWalkers(): void {
   walkers = [];
   activeTip = null;
-  tipCooldownSec = 14;
+  tipCooldownSec = 55;
   const layer = document.getElementById('layer-walkers');
   if (layer) layer.innerHTML = '';
   const tipBtn = document.getElementById('walker-tip-btn') as HTMLButtonElement | null;
@@ -83,12 +83,12 @@ function spawnWalkerTip(state: GameState): void {
   const w = walkers[Math.floor(Math.random() * walkers.length)];
   const m = getCampEventMetrics(state);
   const cash = Math.max(
-    75,
-    Math.round(((90 + m.extraBuildingLevels * 12 + m.activeGuests * 9) * m.prestigeMult) / 25) * 25
+    35,
+    Math.round(((40 + m.extraBuildingLevels * 4 + m.activeGuests * 3) * m.prestigeMult) / 10) * 10
   );
 
   const roll = Math.random();
-  if (roll < 0.68) {
+  if (roll < 0.7) {
     activeTip = {
       walkerId: w.id,
       label: `Super klimat! Napiwek +${formatMoney(cash)}`,
@@ -97,12 +97,12 @@ function spawnWalkerTip(state: GameState): void {
       ttlSec: 12
     };
   } else {
-    const smallCash = Math.max(50, Math.round(cash * 0.55));
+    const smallCash = Math.max(25, Math.round(cash * 0.55));
     activeTip = {
       walkerId: w.id,
-      label: `Piątka dla gospodarza! +0.05 oceny i +${formatMoney(smallCash)}`,
+      label: `Piątka dla gospodarza! +0.03 oceny i +${formatMoney(smallCash)}`,
       cashBonus: smallCash,
-      ratingBonus: 0.05,
+      ratingBonus: 0.03,
       ttlSec: 12
     };
   }
@@ -115,7 +115,7 @@ export function claimActiveWalkerTip(
   const tip = activeTip;
   const w = walkers.find((item) => item.id === tip.walkerId);
   activeTip = null;
-  tipCooldownSec = 18 + Math.random() * 10;
+  tipCooldownSec = 65 + Math.random() * 35;
 
   const tipBtn = document.getElementById('walker-tip-btn') as HTMLButtonElement | null;
   if (tipBtn) tipBtn.hidden = true;
@@ -209,7 +209,7 @@ export function updateAndRenderWalkers(
       activeTip.ttlSec -= dtSec;
       if (activeTip.ttlSec <= 0) {
         activeTip = null;
-        tipCooldownSec = 16 + Math.random() * 10;
+        tipCooldownSec = 60 + Math.random() * 30;
       }
     } else {
       tipCooldownSec -= dtSec;

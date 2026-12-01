@@ -13,24 +13,25 @@ export const LEGACY_SAVE_KEYS = [
   'camping_tycoon_v2'
 ] as const;
 
-export const DAY_DURATION_SEC = 28;
-export const PULSE_INTERVAL_SEC = 2.2;
+export const DAY_DURATION_SEC = 44;
+export const PULSE_INTERVAL_SEC = 3.2;
+export const BANANA_SUMMON_COOLDOWN_DAYS = 5;
 
-export const TREE_CLEAR_COST = 200;
-export const REPAIR_COST = 250;
+export const TREE_CLEAR_COST = 350;
+export const REPAIR_COST = 400;
 export const EMERGENCY_LOAN_AMOUNT = 3000;
-export const EMERGENCY_LOAN_MAX = 6000;
-export const EMERGENCY_DAILY_INTEREST_RATE = 0.04;
+export const EMERGENCY_LOAN_MAX = 9000;
+export const EMERGENCY_DAILY_INTEREST_RATE = 0.05;
 
 export const FAIR_PRICES: Record<PriceKey, number> = {
-  parcel_std: 110,
-  parcel_prem: 200,
-  free_meadow: 50,
-  glamping: 165,
-  rental: 45,
-  bar: 34,
-  restaurant: 68,
-  shop: 28
+  parcel_std: 105,
+  parcel_prem: 195,
+  free_meadow: 48,
+  glamping: 155,
+  rental: 38,
+  bar: 28,
+  restaurant: 56,
+  shop: 24
 };
 
 export const PRICE_SLIDER_CONFIG: Array<{

@@ -12,6 +12,7 @@ import { getActiveBookingForTile } from '../engine/bookings';
 import {
   calculateBookingFinancials,
   canAdvanceLocation,
+  countParkedCars,
   formatMoney,
   getBuildingUpkeep,
   getCurrentLocation,
@@ -23,9 +24,12 @@ import {
   getPriceLabel,
   getReceptionLevel,
   getRepairCost,
+  getSanitaryCapacityForLevel,
+  getSanitaryCapacityStats,
   getSanitaryCleanCost,
   getStaffDailyCost
 } from '../engine/economy';
+import { countActiveGuests } from '../engine/simulation';
 import type { GameState, PriceKey, TabId } from '../engine/types';
 import { iconSvg } from './icons';
 
@@ -39,6 +43,7 @@ function chipClassForTone(tone: 'good' | 'fair' | 'high' | 'extreme'): string {
 export interface MapPanelExtra {
   gienioPeeking: boolean;
   canSummonGienio: boolean;
+  nextBananaDay?: number;
 }
 
 export function renderMapOverviewPanel(
@@ -47,6 +52,9 @@ export function renderMapOverviewPanel(
 ): string {
   const loc = getCurrentLocation(state);
   const sanitaries = state.grid.filter((t) => t.building?.type === 'sanitary');
+  const sanStats = getSanitaryCapacityStats(state);
+  const parkingStats = countParkedCars(state);
+  const activeGuests = countActiveGuests(state);
   const brokenTiles = state.grid.filter((t) => t.building?.broken);
   const treesLeft = state.grid.filter((t) => t.terrain === 'tree').length;
   const gienioVisits = state.stats.gienioVisits || 0;
@@ -69,13 +77,15 @@ export function renderMapOverviewPanel(
       : sanitaries
           .map((t) => {
             const clean = Math.round(t.building?.cleanliness ?? 100);
-            const cost = getSanitaryCleanCost(state, t.building?.level || 1);
+            const lvl = t.building?.level || 1;
+            const cost = getSanitaryCleanCost(state, lvl);
+            const unitCap = getSanitaryCapacityForLevel(lvl);
             const statusTone = clean > 65 ? 'chip-good' : clean > 35 ? 'chip-high' : 'chip-extreme';
             return `
               <div class="surface-card stack-sm">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-                  <strong>${BUILDINGS.sanitary.levelNames[(t.building?.level || 1) - 1]} (W${t.r} K${t.c + 1})</strong>
-                  <span class="status-chip ${statusTone}">Czystość: ${clean}%</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                  <strong>${BUILDINGS.sanitary.levelNames[lvl - 1]} (W${t.r} K${t.c + 1})</strong>
+                  <span class="status-chip ${statusTone}">Czystość: ${clean}% | Limit: ${unitCap} os.</span>
                 </div>
                 ${
                   clean < 95
@@ -136,7 +146,7 @@ export function renderMapOverviewPanel(
           </span>
         </div>
         <p style="font-size:0.79rem;color:${season.active ? 'var(--good-text)' : 'var(--text-muted)'};">
-          ${season.active ? season.active.desc : `Zbliża się ${season.upcoming.festival.name}: przygotuj wolne parcele, Domki i Wypożyczalnię!`}
+          ${season.active ? season.active.desc : `${season.phaseLabel}. Zbliża się ${season.upcoming.festival.name}.`}
         </p>
         ${
           glampingTiles.length > 0 || rentalCount > 0
@@ -198,19 +208,38 @@ export function renderMapOverviewPanel(
                  ${
                    extra.canSummonGienio
                      ? 'Zostaw banana przy płocie (Zawołaj Gienia!)'
-                     : 'Gienio zjadł już dzisiejszego banana (wróci sam za chwilę)'
+                     : `Gienio najadł się do syta (kolejny banan od Dnia ${extra.nextBananaDay || state.day + 1})`
                  }
                </button>`
         }
       </div>
 
       <div class="stack-sm">
-        <h3 style="font-size:0.95rem;">Status techniczny obiektów</h3>
+        <h3 style="font-size:0.95rem;">Status techniczny i parking</h3>
         ${faultRows}
+        ${
+          parkingStats.needed > parkingStats.capacity
+            ? `<div class="state-box state-box-warn">
+                 Parking za szlabanem jest pełny (${parkingStats.parked}/${parkingStats.capacity} aut, chętnych: ${parkingStats.needed}). Ulepsz Parking, aby nie spowalniać meldunków namiotów i domków.
+               </div>`
+            : ''
+        }
       </div>
 
       <div class="stack-sm">
-        <h3 style="font-size:0.95rem;">Higiena sanitariatów</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <h3 style="font-size:0.95rem;">Higiena i przepustowość sanitariatów</h3>
+          <span class="status-chip ${activeGuests > sanStats.capacity ? 'chip-extreme' : 'chip-good'}">
+            Goście: ${activeGuests} / ${sanStats.capacity} miejsc
+          </span>
+        </div>
+        ${
+          activeGuests > sanStats.capacity
+            ? `<div class="state-box state-box-warn">
+                 <strong>Kolejki pod prysznicami!</strong> Na kempingu przebywa ${activeGuests} gości przy łącznej przepustowości łazienek ${sanStats.capacity}. Ulepsz sanitariaty lub postaw drugi budynek, aby uniknąć spadku oceny.
+               </div>`
+            : ''
+        }
         ${sanitaryRows}
       </div>
 
@@ -571,7 +600,7 @@ export function renderOfficePanel(state: GameState): string {
         </span>
       </div>
       <p style="font-size:0.79rem;color:var(--text-muted);">
-        W razie przejściowego braku gotówki możesz dobrać wsparcie obrotowe (odsetki 4% dziennie). Przed zakupem nowej lokalizacji zadłużenie musi wynosić 0 zł.
+        W razie przejściowego braku gotówki możesz dobrać wsparcie obrotowe (odsetki 5% dziennie). Przed zakupem nowej lokalizacji zadłużenie musi wynosić 0 zł.
       </p>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
         <button

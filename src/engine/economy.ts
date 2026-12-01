@@ -58,7 +58,7 @@ export function getNextLocation(state: Pick<GameState, 'worldLevel'>): LocationD
 
 export function getPrestigeRevenueMult(state: Pick<GameState, 'worldLevel'>): number {
   const lvl = state.worldLevel || 1;
-  return 1 + (lvl - 1) * 0.12;
+  return 1 + (lvl - 1) * 0.1;
 }
 
 export function getReceptionLevel(state: Pick<GameState, 'grid'>): number {
@@ -71,25 +71,26 @@ export function getParkingTile(state: Pick<GameState, 'grid'>): Tile | undefined
 }
 
 export function getParkingCapacity(level = 1): number {
-  if (level >= 3) return 10;
+  if (level >= 3) return 11;
   if (level === 2) return 7;
   return 4;
 }
 
 export function getParkingDailyRatePerCar(level = 1): number {
-  if (level >= 3) return 35;
-  if (level === 2) return 26;
-  return 18;
+  if (level >= 3) return 28;
+  if (level === 2) return 21;
+  return 14;
 }
 
 export function countParkedCars(state: Pick<GameState, 'grid'>): {
   parked: number;
   capacity: number;
+  needed: number;
 } {
   const parkingTile = getParkingTile(state);
-  if (!parkingTile?.building) return { parked: 0, capacity: 0 };
+  if (!parkingTile?.building) return { parked: 0, capacity: 0, needed: 0 };
   const cap = getParkingCapacity(parkingTile.building.level);
-  if (parkingTile.building.broken) return { parked: 0, capacity: cap };
+  if (parkingTile.building.broken) return { parked: 0, capacity: cap, needed: 0 };
 
   const freeCampers = state.grid
     .filter((t) => (t.building?.type === 'free_meadow' || t.building?.type === 'glamping') && !t.building.broken)
@@ -99,11 +100,34 @@ export function countParkedCars(state: Pick<GameState, 'grid'>): {
     (t) => t.building && (t.building.type === 'bar' || t.building.type === 'restaurant') && !t.building.broken
   ).length;
   const visitorCars = freeCampers > 0 ? Math.min(3, gastroCount) : 0;
+  const needed = freeCampers + visitorCars;
 
   return {
-    parked: Math.min(cap, freeCampers + visitorCars),
-    capacity: cap
+    parked: Math.min(cap, needed),
+    capacity: cap,
+    needed
   };
+}
+
+export function getSanitaryCapacityForLevel(level = 1): number {
+  if (level >= 3) return 22;
+  if (level === 2) return 14;
+  return 8;
+}
+
+export function getSanitaryCapacityStats(state: Pick<GameState, 'grid'>): {
+  capacity: number;
+  workingCount: number;
+} {
+  let capacity = 0;
+  let workingCount = 0;
+  for (const t of state.grid) {
+    if (t.building?.type === 'sanitary' && !t.building.broken) {
+      workingCount += 1;
+      capacity += getSanitaryCapacityForLevel(t.building.level);
+    }
+  }
+  return { capacity, workingCount };
 }
 
 export function getDepositRateForReception(recLevel: number): number {
@@ -169,8 +193,17 @@ const STARTER_BUILDING_COUNTS: Partial<Record<BuildingType, number>> = {
   sanitary: 1
 };
 
+const SERVICE_DUPLICATE_SURCHARGE: Partial<Record<BuildingType, number>> = {
+  bar: 0.45,
+  restaurant: 0.5,
+  shop: 0.42,
+  rental: 0.45,
+  playground: 0.4,
+  sanitary: 0.3
+};
+
 export function getSanitaryCleanCost(state: Pick<GameState, 'worldLevel'>, level = 1): number {
-  const base = level >= 3 ? 45 : level === 2 ? 60 : 80;
+  const base = level >= 3 ? 55 : level === 2 ? 70 : 90;
   return Math.round((base * getCurrentLocation(state).upkeepMult) / 5) * 5;
 }
 
@@ -183,9 +216,11 @@ export function getDynamicBuildCost(
   const existing = state.grid.filter((t) => t.building?.type === type).length;
   const starterBaseline = STARTER_BUILDING_COUNTS[type] ?? 0;
   const playerBuiltCopies = Math.max(0, existing - starterBaseline);
+  const stepSurcharge = SERVICE_DUPLICATE_SURCHARGE[type] ?? 0.22;
   return (
-    Math.round((def.cost * (1 + playerBuiltCopies * 0.12) * getCurrentLocation(state).costMult) / 50) *
-    50
+    Math.round(
+      (def.cost * (1 + playerBuiltCopies * stepSurcharge) * getCurrentLocation(state).costMult) / 50
+    ) * 50
   );
 }
 

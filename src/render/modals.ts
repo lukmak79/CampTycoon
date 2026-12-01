@@ -19,10 +19,13 @@ import {
   getPrestigeRevenueMult,
   getReceptionLevel,
   getRepairCost,
+  getSanitaryCapacityForLevel,
+  getSanitaryCapacityStats,
   getSanitaryCleanCost,
   getTreeClearCost,
   getUpgradeCost
 } from '../engine/economy';
+import { countActiveGuests } from '../engine/simulation';
 import { findLegacySave } from '../engine/state';
 import type { GameState, IconName, Tile } from '../engine/types';
 import { iconSvg } from './icons';
@@ -177,11 +180,19 @@ export function openBuildingModal(state: GameState, tile: Tile): void {
   } else if (b.type === 'sanitary') {
     const clean = Math.round(b.cleanliness ?? 100);
     const cleanCost = getSanitaryCleanCost(state, b.level);
+    const unitCap = getSanitaryCapacityForLevel(b.level);
+    const sanStats = getSanitaryCapacityStats(state);
+    const guestsNow = countActiveGuests(state);
+    const overloaded = guestsNow > sanStats.capacity;
     statusHTML = `
-      <div class="state-box stack-sm">
+      <div class="state-box ${overloaded ? 'state-box-warn' : ''} stack-sm">
         <div style="display:flex;justify-content:space-between;">
           <span>Czystość sanitariatów:</span>
           <strong>${clean}%</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
+          <span>Przepustowość tego budynku:</span>
+          <strong>do ${unitCap} gości (kemping: ${guestsNow}/${sanStats.capacity})</strong>
         </div>
         <button
           type="button"
@@ -197,19 +208,25 @@ export function openBuildingModal(state: GameState, tile: Tile): void {
   } else if (def.isGastro) {
     const eff = state.staff.gastro
       ? '100% (Obsługa Gastro pracuje)'
-      : '65% (zatrudnij Obsługę Gastro dla pełnych obrotów)';
+      : '55% (zatrudnij Obsługę Gastro dla pełnych obrotów)';
     statusHTML = `<div class="state-box ${state.staff.gastro ? 'state-box-good' : 'state-box-warn'}">
       <strong>Wydajność lokalu:</strong> ${eff}
     </div>`;
   } else if (b.type === 'parking') {
     const pStats = countParkedCars(state);
     const rate = getParkingDailyRatePerCar(b.level);
+    const full = pStats.needed > pStats.capacity;
     statusHTML = `
-      <div class="state-box state-box-good stack-sm">
+      <div class="state-box ${full ? 'state-box-warn' : 'state-box-good'} stack-sm">
         <div style="display:flex;justify-content:space-between;">
           <span>Zaparkowane auta gości:</span>
           <strong>${pStats.parked} / ${pStats.capacity}</strong>
         </div>
+        ${
+          full
+            ? `<div style="font-size:0.76rem;font-weight:700;">Parking pełny (chętnych aut: ${pStats.needed})! Ulepsz Parking, aby nie spowalniać meldunków.</div>`
+            : ''
+        }
         <div style="display:flex;justify-content:space-between;">
           <span>Bazowa opłata postojowa:</span>
           <strong>+${formatMoney(rate)} / auto / dzień</strong>
@@ -431,7 +448,7 @@ export function openPrestigeModal(state: GameState): void {
           </div>
         </div>
         <div class="state-box state-box-good" style="font-size:0.78rem;">
-          Otrzymasz nowy kemping (${next.waterLabel.toLowerCase()}), kapitał startowy <strong>${formatMoney(next.startMoney)}</strong>, wpis do kroniki oraz stały mnożnik prestiżu <strong>+${(next.level - 1) * 12}% do przychodów</strong>.
+          Otrzymasz nowy kemping (${next.waterLabel.toLowerCase()}), kapitał startowy <strong>${formatMoney(next.startMoney)}</strong>, wpis do kroniki oraz stały mnożnik prestiżu <strong>+${(next.level - 1) * 10}% do przychodów</strong>.
         </div>
         <button
           type="button"
@@ -459,7 +476,7 @@ export function openPrestigeModal(state: GameState): void {
         <div>
           <div style="font-weight:700;font-size:0.85rem;">Lv ${l.level}: ${l.name} ${isCur ? '(Teraz)' : isPast ? '(Ukończony)' : ''}</div>
           <div style="font-size:0.77rem;font-weight:600;margin-top:0.12rem;">${l.perkTitle}: ${l.perkDesc}</div>
-          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.12rem;">${l.layoutSummary} | Koszty x${l.costMult.toFixed(2)}, Opłata ${Math.round(l.taxRate * 100)}%, Prestiż +${(l.level - 1) * 12}%</div>
+          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.12rem;">${l.layoutSummary} | Koszty x${l.costMult.toFixed(2)}, Opłata ${Math.round(l.taxRate * 100)}%, Prestiż +${(l.level - 1) * 10}%</div>
         </div>
         <strong style="font-size:0.8rem;white-space:nowrap;">${l.buyoutCost > 0 ? formatMoney(l.buyoutCost) : 'Start'}</strong>
       </div>

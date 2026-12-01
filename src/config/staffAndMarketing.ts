@@ -13,29 +13,29 @@ export const STAFF_DEFS: Record<StaffId, StaffDef> = {
     id: 'cleaner',
     name: 'Pani Sprzątająca',
     icon: 'broom',
-    dailyCost: 140,
+    dailyCost: 165,
     desc: 'Regularnie doczyszcza sanitariaty w trakcie dnia i chroni ocenę higieny.'
   },
   handyman: {
     id: 'handyman',
     name: 'Konserwator',
     icon: 'wrench',
-    dailyCost: 150,
+    dailyCost: 175,
     desc: 'Natychmiast usuwa usterki techniczne na parcelach i w budynkach usługowych.'
   },
   receptionist: {
     id: 'receptionist',
     name: 'Recepcjonista',
     icon: 'bell',
-    dailyCost: 170,
-    desc: 'Odblokowuje automatyczną akceptację rezerwacji i zwiększa napływ zapytań o 25%.'
+    dailyCost: 195,
+    desc: 'Odblokowuje automatyczną akceptację rezerwacji i zwiększa napływ zapytań o 20%.'
   },
   gastro: {
     id: 'gastro',
     name: 'Obsługa Gastro',
     icon: 'kitchen',
-    dailyCost: 190,
-    desc: 'Podnosi wydajność Baru Kempingowego i Restauracji z 65% do pełnych 100%.'
+    dailyCost: 225,
+    desc: 'Podnosi wydajność Baru Kempingowego i Restauracji z 55% do pełnych 100%.'
   }
 };
 
@@ -51,23 +51,23 @@ export const MARKETING_DEFS: MarketingDef[] = [
   {
     id: 'social',
     name: 'Kampania w mediach społecznościowych',
-    cost: 750,
+    cost: 1100,
     duration: 3,
-    bonusDesc: '+35% zapytań o rezerwacje i gości na Free Zonie przez 3 dni'
+    bonusDesc: '+30% zapytań o rezerwacje i gości na Free Zonie przez 3 dni'
   },
   {
     id: 'camper_portal',
     name: 'Wyróżnienie w katalogu kamperowym',
-    cost: 1400,
+    cost: 2100,
     duration: 4,
-    bonusDesc: '+55% zapytań na Parcele Standard i Premium przez 4 dni'
+    bonusDesc: '+45% zapytań na Parcele Standard i Premium przez 4 dni'
   },
   {
     id: 'gastro_fest',
     name: 'Weekend kulinarny i ognisko',
-    cost: 1100,
+    cost: 1600,
     duration: 3,
-    bonusDesc: '+45% obrotów w Barze i Restauracji przez 3 dni'
+    bonusDesc: '+35% obrotów w Barze i Restauracji przez 3 dni'
   }
 ];
 

@@ -143,9 +143,9 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
 
   switch (id) {
     case 'camper_rally': {
-      const crews = Math.max(3, Math.round(2 + m.parcelPower * 0.85));
-      const payout = roundTo((820 + m.parcelPower * 190) * m.prestigeMult, 50);
-      const dirtPenalty = Math.min(40, 22 + Math.floor(m.parcelPower * 0.6));
+      const crews = Math.max(3, Math.round(2 + m.parcelPower * 0.75));
+      const payout = roundTo((420 + m.parcelPower * 105) * m.prestigeMult, 25);
+      const dirtPenalty = Math.min(45, 25 + Math.floor(m.parcelPower * 0.7));
       return {
         id,
         title: 'Zlot Klubu Karawaningowego',
@@ -159,7 +159,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
           s.stats.totalRevenue += payout;
           s.grid.forEach((t) => {
             if (t.building?.type === 'sanitary') {
-              t.building.cleanliness = Math.max(15, (t.building.cleanliness ?? 90) - dirtPenalty);
+              t.building.cleanliness = Math.max(12, (t.building.cleanliness ?? 90) - dirtPenalty);
             }
           });
           return {
@@ -177,11 +177,11 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
     }
 
     case 'guide_inspector': {
-      const cost = roundTo((380 + m.extraBuildingLevels * 24) * m.costMult, 25);
-      const ratingGain = Number(Math.min(0.3, 0.2 + m.amenityLevels * 0.015).toFixed(2));
+      const cost = roundTo((420 + m.extraBuildingLevels * 26) * m.costMult, 25);
+      const ratingGain = Number(Math.min(0.2, 0.12 + m.amenityLevels * 0.01).toFixed(2));
       const highRatingGrant =
         state.rating >= 4.75
-          ? roundTo((300 + m.extraBuildingLevels * 35) * m.prestigeMult, 25)
+          ? roundTo((220 + m.extraBuildingLevels * 25) * m.prestigeMult, 25)
           : 0;
       const bonusLabel =
         highRatingGrant > 0
@@ -232,11 +232,11 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
     }
 
     case 'local_bakery': {
-      const cost = roundTo((275 + m.extraBuildingLevels * 18) * m.costMult, 25);
+      const cost = roundTo((300 + m.extraBuildingLevels * 20) * m.costMult, 25);
       const shopProfit =
         m.shopLevels > 0
           ? roundTo(
-              (220 + m.shopLevels * 210 + m.activeGuests * 18) * m.prestigeMult,
+              (160 + m.shopLevels * 135 + m.activeGuests * 12) * m.prestigeMult,
               25
             )
           : 0;
@@ -250,7 +250,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
           shopProfit > 0
             ? `Rzemieślnicza piekarnia proponuje kiermasz wypieków za ${formatMoney(cost)}. Przyciągnie nowych biwakowiczów na łąkę, podniesie ocenę, a Twój Sklep zarobi na odsprzedaży ${formatMoney(shopProfit)}.`
             : `Rzemieślnicza piekarnia z okolicy proponuje poranny kiermasz kołaczy i chleba przy wjeździe. Udział kosztuje ${formatMoney(cost)}, przyciąga biwakowiczów i podnosi ocenę.`,
-        optALabel: `Zamów dostawę (-${formatMoney(cost)}, +0.12 oceny${shopNote})`,
+        optALabel: `Zamów dostawę (-${formatMoney(cost)}, +0.08 oceny${shopNote})`,
         optBLabel: 'Zostań przy własnym zaopatrzeniu',
         costA: cost,
         rewardA: shopProfit,
@@ -263,7 +263,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
             };
           }
           s.money -= cost;
-          s.rating = Math.min(5.0, Number((s.rating + 0.12).toFixed(2)));
+          s.rating = Math.min(5.0, Number((s.rating + 0.08).toFixed(2)));
           s.grid.forEach((t) => {
             if (t.building?.type === 'free_meadow' && !t.building.broken) {
               const cap = getFreeZoneCapacity(t.building.level);
@@ -295,7 +295,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
     }
 
     case 'power_surge': {
-      const fuseCost = roundTo((350 + m.parcelPower * 75) * m.costMult, 25);
+      const fuseCost = roundTo((420 + m.parcelPower * 85) * m.costMult, 25);
       const maxTrips = m.parcelCount >= 6 ? 2 : 1;
       return {
         id,
@@ -327,7 +327,7 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
               (t.building.type === 'parcel_std' || t.building.type === 'parcel_prem') &&
               !t.building.broken
           );
-          if (parcels.length > 0 && Math.random() < 0.72) {
+          if (parcels.length > 0 && Math.random() < 0.75) {
             const shuffled = [...parcels].sort(() => Math.random() - 0.5);
             const brokenNow = shuffled.slice(0, Math.min(maxTrips, shuffled.length));
             brokenNow.forEach((target) => {
@@ -352,8 +352,8 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
     }
 
     case 'kayak_school': {
-      const tents = Math.max(3, Math.round(m.freeMeadowCap * 0.65));
-      const payout = roundTo((360 + m.freeMeadowCap * 65) * m.prestigeMult, 25);
+      const tents = Math.max(3, Math.round(m.freeMeadowCap * 0.6));
+      const payout = roundTo((220 + m.freeMeadowCap * 38) * m.prestigeMult, 25);
       const campersPerTile = m.freeMeadowCap >= 10 ? 2 : 1;
       return {
         id,
@@ -398,16 +398,16 @@ export function resolveRandomEvent(id: RandomEventId, state: GameState): RandomE
 
     case 'acoustic_evening': {
       const cost = roundTo(
-        (250 + m.extraBuildingLevels * 22 + Math.max(0, m.activeGuests - 5) * 14) * m.costMult,
+        (280 + m.extraBuildingLevels * 24 + Math.max(0, m.activeGuests - 5) * 14) * m.costMult,
         25
       );
-      const staffBonus = state.staff.gastro ? 1.25 : 1.0;
+      const staffBonus = state.staff.gastro ? 1.2 : 1.0;
       const gastroProfit =
         m.gastroPower > 0
           ? Math.max(
-              cost + roundTo(200 * m.prestigeMult, 25),
+              cost + roundTo(125 * m.prestigeMult, 25),
               roundTo(
-                (300 + m.gastroPower * 230 + m.activeGuests * 28) *
+                (240 + m.gastroPower * 155 + m.activeGuests * 18) *
                   staffBonus *
                   m.prestigeMult,
                 25
@@ -484,25 +484,29 @@ export function createSimulatedReview(
   brokenCount: number,
   hasGastro: boolean,
   avgPriceRatio: number,
-  maxPriceRatio: number
+  maxPriceRatio: number,
+  sanitaryOvercrowded = false
 ): ReviewItem {
   const loc = LOCATIONS[Math.min(LOCATIONS.length - 1, Math.max(0, state.worldLevel - 1))];
   const owner = getOwnerAddress(state, 'Gospodarz');
   let text = '';
   let stars = 5;
 
-  if (maxPriceRatio > 1.45 || avgPriceRatio > 1.25) {
+  if (maxPriceRatio > 1.42 || avgPriceRatio > 1.22) {
     text = `${owner} prowadzi ładne pole w „${loc.name}”, ale obecne stawki są mocno zawyżone względem standardu.`;
     stars = 2;
   } else if (brokenCount > 0) {
     text = `Na naszej parceli wybiło zasilanie. Szkoda, bo okolica piękna, liczymy że ${owner} szybko wyśle serwis.`;
     stars = 2;
-  } else if (avgClean < 40) {
+  } else if (avgClean < 45) {
     text = `Sanitariaty wymagają pilnego sprzątania! ${owner}, przydałby się dodatkowy personel sprzątający.`;
     stars = 2;
+  } else if (sanitaryOvercrowded) {
+    text = `Rano tworzą się kolejki pod prysznicami! ${owner}, przy tylu gościach przyda się rozbudowa łazienek albo drugi pawilon sanitarny.`;
+    stars = 3;
   } else if (!hasGastro && state.day > 4) {
     text = `Sympatyczne przyjęcie u gospodarza (${owner}), ale wieczorem brakuje choćby małego baru lub bistro.`;
-    stars = 4;
+    stars = 3;
   } else if (avgPriceRatio < 0.85 && avgClean > 75) {
     text = `Świetny stosunek jakości do ceny! Widać, że ${owner} dba o gości, czyste łazienki i bardzo sprawny meldunek.`;
     stars = 5;

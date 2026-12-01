@@ -29,6 +29,7 @@ import {
   getPrestigeRevenueMult,
   getPriceDemandFactor,
   getReceptionLevel,
+  getSanitaryCapacityStats,
   getStaffDailyCost
 } from './economy';
 import { createEmptyFinanceDay, PARKING_TILE_INDEX } from './state';
@@ -138,9 +139,10 @@ export function runSimulationPulse(
 
   const weather = WEATHERS[state.weatherIndex] || WEATHERS[0];
   const season = getSeasonStatusForDay(state.day);
-  const festivalDemandMult = season.active ? season.active.demandMult : 1.0;
+  const seasonDemandMult = season.baseDemandMult;
   const festivalGastroMult = season.active ? season.active.gastroMult : 1.0;
   const festivalRentalMult = season.active ? season.active.rentalMult : 1.0;
+  const ratingDemandMult = Math.max(0.68, Math.min(1.25, 0.78 + (state.rating - 3.0) * 0.2));
 
   const biomeId = getCurrentLocation(state).biome.id;
   const isSunnyBeach =
@@ -150,24 +152,38 @@ export function runSimulationPulse(
   const parkingTile = getParkingTile(state);
   const parkingIndex = parkingTile ? parkingTile.index : PARKING_TILE_INDEX;
   const parkingLvl = parkingTile?.building && !parkingTile.building.broken ? parkingTile.building.level : 0;
+  const parkingStats = countParkedCars(state);
+  const parkingThrottle =
+    parkingStats.capacity <= 0
+      ? 0.35
+      : parkingStats.needed >= parkingStats.capacity
+        ? 0.55
+        : 1.0;
 
   // 1. Booking inquiries
   let bookingChance =
-    0.24 * (1 + (recLvl - 1) * 0.15) * (isSunnyBeach ? 1.25 : 1) * festivalDemandMult;
-  if (state.staff.receptionist) bookingChance *= 1.25;
-  if (marketingId === 'social') bookingChance *= 1.35;
-  if (marketingId === 'camper_portal') bookingChance *= 1.55;
+    0.19 *
+    (1 + (recLvl - 1) * 0.15) *
+    (isSunnyBeach ? 1.22 : 1) *
+    seasonDemandMult *
+    ratingDemandMult;
+  if (state.staff.receptionist) bookingChance *= 1.2;
+  if (marketingId === 'social') bookingChance *= 1.3;
+  if (marketingId === 'camper_portal') bookingChance *= 1.45;
 
+  let playgroundBoost = 1.0;
+  let hasRentalLvl3 = false;
   state.grid.forEach((t) => {
     if (t.building && !t.building.broken) {
       if (t.building.type === 'playground') {
-        if (t.building.level === 2) bookingChance *= 1.08;
-        else if (t.building.level >= 3) bookingChance *= 1.16;
+        if (t.building.level === 2) playgroundBoost = Math.max(playgroundBoost, 1.07);
+        else if (t.building.level >= 3) playgroundBoost = Math.max(playgroundBoost, 1.14);
       } else if (t.building.type === 'rental' && t.building.level >= 3) {
-        bookingChance *= 1.1;
+        hasRentalLvl3 = true;
       }
     }
   });
+  bookingChance *= playgroundBoost * (hasRentalLvl3 ? 1.08 : 1.0);
 
   if (rng() < bookingChance) {
     const bkRes = generateBookingRequest(state, rng);
@@ -194,7 +210,7 @@ export function runSimulationPulse(
 
   // 2. Free zone rotation
   const recFreeBonus = recLvl >= 3 ? 1.1 : 1.0;
-  const parkingFreeBonus = parkingLvl >= 3 ? 1.2 : parkingLvl === 2 ? 1.1 : 1.0;
+  const parkingFreeBonus = parkingLvl >= 3 ? 1.18 : parkingLvl === 2 ? 1.1 : 1.0;
   const prestigeMult = getPrestigeRevenueMult(state);
   const freePriceDemand = getPriceDemandFactor(
     state,
@@ -209,15 +225,17 @@ export function runSimulationPulse(
     const lvlAttract = 1 + (lvl - 1) * 0.15;
     const lvlPriceMult = 1 + (lvl - 1) * 0.15;
     const attract =
-      0.22 *
+      0.16 *
       weather.freeMult *
       freePriceDemand *
       lvlAttract *
       recFreeBonus *
       parkingFreeBonus *
-      festivalDemandMult *
-      (biomeId === 'lake' ? 1.25 : 1) *
-      (marketingId === 'social' ? 1.35 : 1);
+      parkingThrottle *
+      seasonDemandMult *
+      ratingDemandMult *
+      (biomeId === 'lake' ? 1.2 : 1) *
+      (marketingId === 'social' ? 1.3 : 1);
 
     const currentCampers = tile.building.campers || 0;
     if (currentCampers < maxCap && rng() < attract) {
@@ -240,7 +258,7 @@ export function runSimulationPulse(
     } else if (
       currentCampers > 0 &&
       (weather.id === 'storm' || (weather.id === 'rain' && biomeId !== 'mountains')) &&
-      rng() < (biomeId === 'river' && weather.id === 'rain' ? 0.15 : 0.25)
+      rng() < (biomeId === 'river' && weather.id === 'rain' ? 0.16 : 0.28)
     ) {
       tile.building.campers = currentCampers - 1;
       traffic.push({
@@ -259,7 +277,7 @@ export function runSimulationPulse(
     FAIR_PRICES.glamping
   );
   const badWeatherShelterBoost =
-    weather.id === 'rain' || weather.id === 'storm' ? 1.4 : 1.0;
+    weather.id === 'rain' || weather.id === 'storm' ? 1.35 : 1.0;
 
   state.grid.forEach((tile) => {
     if (tile.building?.type !== 'glamping' || tile.building.broken) return;
@@ -269,16 +287,18 @@ export function runSimulationPulse(
     const alpsBonus = biomeId === 'alps' ? 1.2 : 1.0;
     const curOccupied = tile.building.campers || 0;
     const checkInChance =
-      0.24 *
+      0.15 *
       glampingDemand *
       badWeatherShelterBoost *
-      festivalDemandMult *
-      (1 + (lvl - 1) * 0.12);
+      seasonDemandMult *
+      parkingThrottle *
+      ratingDemandMult *
+      (1 + (lvl - 1) * 0.1);
 
     if (curOccupied < maxCap && rng() < checkInChance) {
       tile.building.campers = curOccupied + 1;
       const stayFee = Math.round(
-        state.prices.glamping * lvlRateMult * alpsBonus * prestigeMult
+        state.prices.glamping * 0.55 * lvlRateMult * alpsBonus * prestigeMult
       );
       state.money += stayFee;
       state.todayFinance.glamping += stayFee;
@@ -299,11 +319,11 @@ export function runSimulationPulse(
 
   // 2B. Parking meter pulse revenue
   if (parkingTile?.building && !parkingTile.building.broken) {
-    const { parked } = countParkedCars(state);
-    if (parked > 0 && rng() < 0.34) {
+    const { parked } = parkingStats;
+    if (parked > 0 && rng() < 0.25) {
       const rate = getParkingDailyRatePerCar(parkingTile.building.level);
       const balticMult = biomeId === 'baltic' ? 1.35 : 1;
-      const fee = Math.max(8, Math.round(parked * rate * 0.25 * balticMult * prestigeMult));
+      const fee = Math.max(6, Math.round(parked * rate * 0.2 * balticMult * prestigeMult));
       state.money += fee;
       state.todayFinance.parking += fee;
       state.stats.totalRevenue += fee;
@@ -315,11 +335,11 @@ export function runSimulationPulse(
     }
   }
 
-  // 3. Gastronomy & shop revenue
+  // 3. Gastronomy, Rental & Shop revenue (shared guest wallet: duplicating buildings splits guests 1/N!)
   const totalGuests = countActiveGuests(state);
   if (totalGuests > 0) {
-    const gastroEff = state.staff.gastro ? 1.0 : 0.65;
-    const gastroFestMult = (marketingId === 'gastro_fest' ? 1.45 : 1.0) * festivalGastroMult;
+    const gastroEff = state.staff.gastro ? 1.0 : 0.55;
+    const gastroFestMult = (marketingId === 'gastro_fest' ? 1.35 : 1.0) * festivalGastroMult;
 
     const rentalCount = Math.max(
       1,
@@ -347,21 +367,22 @@ export function runSimulationPulse(
     state.grid.forEach((tile) => {
       if (!tile.building || tile.building.broken) return;
       const type = tile.building.type;
-      const lvlMult = 1 + (tile.building.level - 1) * 0.3;
+      const lvl = tile.building.level;
+      const lvlMult = 1 + (lvl - 1) * 0.25;
 
-      if (type === 'bar' && rng() < 0.38 * Math.min(1.2, barDemand)) {
-        const split = 1 / Math.sqrt(barCount);
+      if (type === 'bar' && rng() < 0.28 * Math.min(1.15, barDemand)) {
+        const barCap = lvl >= 3 ? 20 : lvl === 2 ? 13 : 8;
+        const servedGuests = Math.min(barCap, totalGuests / barCount);
         const regionalBarMult =
-          (biomeId === 'lake' ? 1.2 : 1) * (isSunnyBeach ? 1.25 : 1);
+          (biomeId === 'lake' ? 1.2 : 1) * (isSunnyBeach ? 1.22 : 1);
         const earn = Math.round(
           state.prices.bar *
-            Math.min(totalGuests, 14) *
-            0.28 *
+            servedGuests *
+            0.19 *
             weather.gastroMult *
             gastroEff *
             gastroFestMult *
             lvlMult *
-            split *
             regionalBarMult *
             prestigeMult
         );
@@ -371,18 +392,18 @@ export function runSimulationPulse(
           state.stats.totalRevenue += earn;
           floating.push({ tileIndex: tile.index, text: `+${formatMoney(earn)}`, tone: 'amber' });
         }
-      } else if (type === 'restaurant' && rng() < 0.34 * Math.min(1.2, restDemand)) {
-        const split = 1 / Math.sqrt(restCount);
+      } else if (type === 'restaurant' && rng() < 0.25 * Math.min(1.15, restDemand)) {
+        const restCap = lvl >= 3 ? 24 : lvl === 2 ? 16 : 10;
+        const servedGuests = Math.min(restCap, totalGuests / restCount);
         const regionalRestMult =
-          (biomeId === 'alps' ? 1.2 : 1) * (isSunnyBeach ? 1.25 : 1);
+          (biomeId === 'alps' ? 1.2 : 1) * (isSunnyBeach ? 1.22 : 1);
         const earn = Math.round(
           state.prices.restaurant *
-            Math.min(totalGuests, 12) *
-            0.3 *
+            servedGuests *
+            0.18 *
             gastroEff *
             gastroFestMult *
             lvlMult *
-            split *
             regionalRestMult *
             prestigeMult
         );
@@ -394,22 +415,21 @@ export function runSimulationPulse(
         }
       } else if (
         type === 'rental' &&
-        rng() < 0.36 * Math.min(1.25, rentalDemand)
+        rng() < 0.26 * Math.min(1.15, rentalDemand)
       ) {
-        const split = 1 / Math.sqrt(rentalCount);
-        const rentalLvlMult = tile.building.level >= 3 ? 1.7 : tile.building.level === 2 ? 1.35 : 1.0;
+        const rentalCap = lvl >= 3 ? 22 : lvl === 2 ? 14 : 8;
+        const servedGuests = Math.min(rentalCap, totalGuests / rentalCount);
         const weatherRentalMult =
-          weather.id === 'storm' ? 0.45 : weather.id === 'rain' ? 0.75 : 1.15;
+          weather.id === 'storm' ? 0.4 : weather.id === 'rain' ? 0.7 : 1.1;
         const regionalRentalMult = biomeId === 'lake' ? 1.2 : 1.0;
         const earn = Math.round(
           state.prices.rental *
-            Math.min(totalGuests, 14) *
-            0.26 *
+            servedGuests *
+            0.18 *
             weatherRentalMult *
-            rentalLvlMult *
+            lvlMult *
             festivalRentalMult *
             regionalRentalMult *
-            split *
             prestigeMult
         );
         if (earn > 0) {
@@ -420,11 +440,12 @@ export function runSimulationPulse(
         }
       } else if (
         type === 'shop' &&
-        rng() < (tile.building.level >= 3 ? 0.38 : 0.3) * Math.min(1.2, shopDemand)
+        rng() < (lvl >= 3 ? 0.3 : 0.25) * Math.min(1.15, shopDemand)
       ) {
-        const split = 1 / Math.sqrt(shopCount);
+        const shopCap = lvl >= 3 ? 24 : lvl === 2 ? 16 : 10;
+        const servedGuests = Math.min(shopCap, totalGuests / shopCount);
         const earn = Math.round(
-          state.prices.shop * Math.min(totalGuests, 14) * 0.24 * lvlMult * split * prestigeMult
+          state.prices.shop * servedGuests * 0.19 * lvlMult * prestigeMult
         );
         if (earn > 0) {
           state.money += earn;
@@ -436,17 +457,26 @@ export function runSimulationPulse(
     });
   }
 
-  // 4. Sanitary wear & cleaner staff
+  // 4. Sanitary wear, capacity overload & cleaner staff
+  const sanStats = getSanitaryCapacityStats(state);
+  const sanOverload =
+    sanStats.capacity > 0 ? totalGuests / sanStats.capacity : totalGuests > 0 ? 2.2 : 0;
+
   state.grid.forEach((t) => {
     if (t.building?.type !== 'sanitary') return;
     const prev = Math.round(t.building.cleanliness ?? 100);
+    const wearMult = t.building.level >= 3 ? 0.45 : t.building.level === 2 ? 0.7 : 1.0;
     if (state.staff.cleaner) {
-      t.building.cleanliness = Math.min(100, (t.building.cleanliness ?? 100) + 6);
+      const overloadDrag = sanOverload > 1.25 ? (sanOverload - 1.25) * 6.5 * wearMult : 0;
+      t.building.cleanliness = Math.max(
+        15,
+        Math.min(100, (t.building.cleanliness ?? 100) + 5.2 - overloadDrag)
+      );
     } else if (totalGuests > 0) {
-      const wearMult = t.building.level >= 3 ? 0.45 : t.building.level === 2 ? 0.7 : 1.0;
+      const pressure = Math.max(1, sanOverload);
       t.building.cleanliness = Math.max(
         5,
-        (t.building.cleanliness ?? 100) - (1.2 + totalGuests * 0.35) * wearMult
+        (t.building.cleanliness ?? 100) - (1.3 + totalGuests * 0.32 * pressure) * wearMult
       );
     }
     if (Math.round(t.building.cleanliness ?? 100) !== prev) {
@@ -529,7 +559,7 @@ export function runEndOfDay(
         const lvlMult = 1 + (t.building.level - 1) * 0.25;
         const alpsMult = loc.biome.id === 'alps' ? 1.2 : 1.0;
         const renewFee = Math.round(
-          staying * state.prices.glamping * 0.65 * lvlMult * alpsMult * prestigeMult
+          staying * state.prices.glamping * 0.55 * lvlMult * alpsMult * prestigeMult
         );
         state.money += renewFee;
         state.todayFinance.glamping += renewFee;
@@ -543,7 +573,7 @@ export function runEndOfDay(
     if (parked > 0) {
       const rate = getParkingDailyRatePerCar(parkingTile.building.level);
       const balticMult = loc.biome.id === 'baltic' ? 1.35 : 1;
-      const dailyParkingEarn = Math.round(parked * rate * 0.65 * balticMult * prestigeMult);
+      const dailyParkingEarn = Math.round(parked * rate * 0.55 * balticMult * prestigeMult);
       state.money += dailyParkingEarn;
       state.todayFinance.parking += dailyParkingEarn;
       state.stats.totalRevenue += dailyParkingEarn;
@@ -582,7 +612,7 @@ export function runEndOfDay(
   });
 
   const activeGuests = countActiveGuests(state);
-  const utilitiesTotal = Math.round((buildingCount * 8 + activeGuests * 6) * loc.upkeepMult);
+  const utilitiesTotal = Math.round((buildingCount * 11 + activeGuests * 8) * loc.upkeepMult);
   const grossToday =
     state.todayFinance.parcel +
     state.todayFinance.glamping +
@@ -693,7 +723,7 @@ export function runEndOfDay(
   toasts.push(...missionToasts);
 
   let triggeredEvent: RandomEventDef | null = null;
-  if (state.day % 3 === 0) {
+  if (state.day >= 6 && state.day % 7 === 0) {
     triggeredEvent = pickScaledRandomEvent(state, rng);
   }
 
@@ -710,61 +740,98 @@ export function runEndOfDay(
 
 function updateRatingAndReviews(state: GameState): void {
   let delta = 0;
+  const activeGuests = countActiveGuests(state);
   const sanitaries = state.grid.filter((t) => t.building?.type === 'sanitary');
+  const sanStats = getSanitaryCapacityStats(state);
+  const parkingStats = countParkedCars(state);
   const avgClean = sanitaries.length
     ? sanitaries.reduce((s, t) => s + (t.building?.cleanliness ?? 80), 0) / sanitaries.length
     : 20;
   const brokenCount = state.grid.filter((t) => t.building?.broken).length;
   const hasGastro = state.grid.some(
-    (t) => t.building && (t.building.type === 'bar' || t.building.type === 'restaurant')
+    (t) =>
+      t.building &&
+      !t.building.broken &&
+      (t.building.type === 'bar' || t.building.type === 'restaurant')
   );
 
-  if (avgClean > 75) delta += 0.08;
-  else if (avgClean < 40) delta -= 0.16;
+  if (avgClean > 78) delta += 0.06;
+  else if (avgClean < 45) delta -= 0.18;
+  else if (avgClean < 62) delta -= 0.06;
 
-  if (brokenCount > 0) delta -= 0.1 * brokenCount;
-  if (hasGastro) delta += 0.06;
+  // Sanitary guest-capacity check: overcrowding causes morning shower queues and rating loss
+  const sanitaryOvercrowded = activeGuests > sanStats.capacity;
+  if (sanStats.workingCount === 0) {
+    delta -= 0.24;
+  } else if (sanitaryOvercrowded) {
+    const excessGuests = activeGuests - sanStats.capacity;
+    delta -= Math.min(0.22, 0.05 + excessGuests * 0.018);
+  }
+
+  if (parkingStats.needed > parkingStats.capacity) {
+    delta -= 0.04;
+  }
+
+  if (brokenCount > 0) delta -= 0.11 * brokenCount;
+  if (hasGastro) delta += 0.04;
+  else if (activeGuests >= 8) delta -= 0.04;
 
   const recLvl = getReceptionLevel(state);
-  if (recLvl === 2) delta += 0.03;
-  else if (recLvl >= 3) delta += 0.06;
+  if (recLvl === 2) delta += 0.02;
+  else if (recLvl >= 3) delta += 0.05;
 
   if (getCurrentLocation(state).biome.id === 'mountains') {
     const standingTrees = state.grid.filter((t) => t.terrain === 'tree').length;
-    delta += Math.min(0.08, standingTrees * 0.01);
+    delta += Math.min(0.06, standingTrees * 0.008);
   }
 
+  // Diminishing returns for duplicate amenities: count highest level per amenity type
+  const maxLvlByType: Record<string, number> = {};
   state.grid.forEach((t) => {
     if (!t.building || t.building.broken) return;
-    const b = t.building;
-    if (b.type === 'playground') {
-      delta += b.level === 1 ? 0.04 : b.level === 2 ? 0.07 : 0.11;
-    } else if (b.type === 'parcel_prem' && b.level >= 3) {
-      delta += 0.03;
-    } else if (b.type === 'sanitary' && b.level >= 3 && (b.cleanliness ?? 100) > 70) {
-      delta += 0.04;
-    } else if (b.type === 'bar' && b.level >= 3) {
-      delta += 0.03;
-    } else if (b.type === 'restaurant' && b.level >= 3) {
-      delta += 0.05;
-    } else if (b.type === 'parking' && b.level >= 3) {
-      delta += 0.04;
-    } else if (b.type === 'glamping' && b.level >= 2) {
-      delta += b.level >= 3 ? 0.08 : 0.04;
-    } else if (b.type === 'rental' && b.level >= 2) {
-      delta += b.level >= 3 ? 0.08 : 0.04;
-    }
+    const prev = maxLvlByType[t.building.type] || 0;
+    if (t.building.level > prev) maxLvlByType[t.building.type] = t.building.level;
   });
+
+  if (maxLvlByType.playground) {
+    const l = maxLvlByType.playground;
+    delta += l === 1 ? 0.03 : l === 2 ? 0.05 : 0.08;
+  }
+  if ((maxLvlByType.parcel_prem || 0) >= 3) delta += 0.02;
+  if ((maxLvlByType.sanitary || 0) >= 3 && avgClean > 75) delta += 0.04;
+  if ((maxLvlByType.bar || 0) >= 3) delta += 0.03;
+  if ((maxLvlByType.restaurant || 0) >= 3) delta += 0.04;
+  if ((maxLvlByType.parking || 0) >= 3) delta += 0.03;
+  if ((maxLvlByType.glamping || 0) >= 2) {
+    delta += (maxLvlByType.glamping || 0) >= 3 ? 0.05 : 0.03;
+  }
+  if ((maxLvlByType.rental || 0) >= 2) {
+    delta += (maxLvlByType.rental || 0) >= 3 ? 0.05 : 0.03;
+  }
+
+  const distinctAmenities = ['bar', 'restaurant', 'shop', 'playground', 'rental', 'glamping'].filter(
+    (k) => (maxLvlByType[k] || 0) > 0
+  ).length;
 
   const priceKeys = Object.keys(FAIR_PRICES) as PriceKey[];
   const priceRatios = priceKeys.map((k) => state.prices[k] / FAIR_PRICES[k]);
   const avgPriceRatio = priceRatios.reduce((a, b) => a + b, 0) / priceRatios.length;
   const maxPriceRatio = Math.max(...priceRatios);
 
-  if (avgPriceRatio > 1.25 || maxPriceRatio > 1.45) {
-    delta -= 0.14;
-  } else if (avgPriceRatio > 1.15) {
-    delta -= 0.05;
+  if (avgPriceRatio > 1.22 || maxPriceRatio > 1.42) {
+    delta -= 0.16;
+  } else if (avgPriceRatio > 1.12) {
+    delta -= 0.06;
+  }
+
+  // Reaching 4.4+ requires genuine resort variety and clean infrastructure
+  if (state.rating > 4.2 && distinctAmenities < 2 && delta > 0) {
+    delta = 0;
+  }
+  if (delta > 0) {
+    if (state.rating >= 4.5) delta *= 0.36;
+    else if (state.rating >= 4.1) delta *= 0.56;
+    else if (state.rating >= 3.7) delta *= 0.78;
   }
 
   state.rating = Math.max(1.0, Math.min(5.0, Number((state.rating + delta).toFixed(2))));
@@ -775,7 +842,8 @@ function updateRatingAndReviews(state: GameState): void {
     brokenCount,
     hasGastro,
     avgPriceRatio,
-    maxPriceRatio
+    maxPriceRatio,
+    sanitaryOvercrowded
   );
   state.reviews.unshift(review);
   if (state.reviews.length > 15) state.reviews.pop();
@@ -794,7 +862,7 @@ export function takeEmergencyLoan(state: GameState): { ok: boolean; message: str
   state.emergencyDebt += available;
   return {
     ok: true,
-    message: `Wypłacono wsparcie pomostowe +${formatMoney(available)} (odsetki 4%/dzień).`
+    message: `Wypłacono wsparcie pomostowe +${formatMoney(available)} (odsetki 5%/dzień).`
   };
 }
 

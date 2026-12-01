@@ -296,9 +296,9 @@ describe('CampTycoon Full Interactive UI Click-Through (jsdom)', () => {
     syncMapEveningState(lowState);
     expect(document.getElementById('map-stage')!.dataset.evening).toBe('true');
 
-    // Strolling walkers populate along camp paths and spawn clickable tip bubble
+    // Strolling walkers populate along camp paths and spawn clickable tip bubble after ~55s cooldown
     clearWalkers();
-    for (let step = 0; step < 30; step++) {
+    for (let step = 0; step < 110; step++) {
       updateAndRenderWalkers(lowState, 'river', 0.6, 1, true);
     }
     expect(document.getElementById('layer-walkers')!.children.length).toBeGreaterThanOrEqual(2);

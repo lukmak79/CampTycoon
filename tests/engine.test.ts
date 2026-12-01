@@ -123,13 +123,13 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(state.emergencyDebt).toBeGreaterThan(0);
   });
 
-  it('starts Day 1 with comfortable budget, zero starter surcharge, and active guests', () => {
+  it('starts Day 1 with balanced starter budget, zero starter surcharge, and active guests', () => {
     const state = createInitialState({ worldLevel: 1 });
-    expect(state.money).toBe(8500);
-    expect(getDynamicBuildCost(state, 'free_meadow')).toBe(1200);
-    expect(getDynamicBuildCost(state, 'parcel_std')).toBe(1600);
-    expect(getDynamicBuildCost(state, 'sanitary')).toBe(2200);
-    expect(getDynamicBuildCost(state, 'bar')).toBe(2800);
+    expect(state.money).toBe(5400);
+    expect(getDynamicBuildCost(state, 'free_meadow')).toBe(1500);
+    expect(getDynamicBuildCost(state, 'parcel_std')).toBe(1900);
+    expect(getDynamicBuildCost(state, 'sanitary')).toBe(2800);
+    expect(getDynamicBuildCost(state, 'bar')).toBe(3800);
     expect(countActiveGuests(state)).toBeGreaterThanOrEqual(5);
   });
 
@@ -139,7 +139,7 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     const pTile = getParkingTile(fresh);
     expect(pTile?.index).toBe(PARKING_TILE_INDEX);
     expect(PARKING_TILE_INDEX).toBe(52);
-    expect(countParkedCars(fresh)).toEqual({ parked: 3, capacity: 4 });
+    expect(countParkedCars(fresh)).toEqual({ parked: 3, capacity: 4, needed: 3 });
 
     // Simulate a save where the player had built a Bar on Parking tile 52
     const oldSave = createInitialState({ worldLevel: 1 });
@@ -173,9 +173,9 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     // 1. Campfire evening scales both cost and gastro profit, and always yields net profit when gastro exists
     const campfireStarter = resolveRandomEvent('acoustic_evening', starter);
     const campfireExpanded = resolveRandomEvent('acoustic_evening', expanded);
-    expect(campfireStarter.costA).toBe(275);
-    expect(campfireExpanded.costA).toBeGreaterThan(campfireStarter.costA * 3);
-    expect(campfireExpanded.rewardA).toBeGreaterThan(campfireStarter.rewardA * 3);
+    expect(campfireStarter.costA).toBe(300);
+    expect(campfireExpanded.costA).toBeGreaterThan(campfireStarter.costA * 2.5);
+    expect(campfireExpanded.rewardA).toBeGreaterThan(campfireStarter.rewardA * 2.5);
     expect(campfireExpanded.rewardA).toBeGreaterThan(campfireExpanded.costA);
 
     const beforeCash = expanded.money;
@@ -392,13 +392,14 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(state.lastDayFinance).not.toBeNull();
     expect(state.lastDayFinance?.glamping).toBeGreaterThan(0);
 
-    // Seasonal calendar cycles through Majówka (days 4-5), Szczyt lata (9-10), and Złoty Weekend (13-14)
+    // 28-day seasonal calendar cycles through Majówka (days 8-9), Szczyt lata (17-19), and Złoty Weekend (27-28)
     expect(getSeasonStatusForDay(1).active).toBeNull();
+    expect(getSeasonStatusForDay(1).baseDemandMult).toBe(0.86);
     expect(getSeasonStatusForDay(1).upcoming.festival.id).toBe('majowka');
-    expect(getSeasonStatusForDay(4).active?.id).toBe('majowka');
-    expect(getSeasonStatusForDay(9).active?.id).toBe('wakacje_szczyt');
-    expect(getSeasonStatusForDay(14).active?.id).toBe('zloty_weekend');
-    expect(getSeasonStatusForDay(18).active?.id).toBe('majowka');
+    expect(getSeasonStatusForDay(8).active?.id).toBe('majowka');
+    expect(getSeasonStatusForDay(18).active?.id).toBe('wakacje_szczyt');
+    expect(getSeasonStatusForDay(27).active?.id).toBe('zloty_weekend');
+    expect(getSeasonStatusForDay(36).active?.id).toBe('majowka');
 
     // Trophies unlock cleanly without duplicates
     expect(state.unlockedTrophies).toEqual(
@@ -477,5 +478,32 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
       }
     });
     expect(offline).toEqual({ hasUpdate: false, remoteBuildId: null });
+  });
+
+  it('prevents gastro building spam from multiplying revenue on the same small crowd and penalizes sanitary overcrowding', () => {
+    // 1. Duplicate Bar surcharge (+45% per extra copy) and shared guest wallet (1/N split)
+    const oneBar = createInitialState({ worldLevel: 1 });
+    oneBar.grid[22].building = { type: 'bar', level: 1, broken: false };
+    expect(getDynamicBuildCost(oneBar, 'bar')).toBe(5500);
+
+    const twoBars = createInitialState({ worldLevel: 1 });
+    twoBars.grid[22].building = { type: 'bar', level: 1, broken: false };
+    twoBars.grid[23].building = { type: 'bar', level: 1, broken: false };
+
+    // With 5 guests (<= 8 single-bar cap), 2 Bars split the exact same 5 guests instead of multiplying revenue
+    runSimulationPulse(oneBar, () => 0.1);
+    runSimulationPulse(twoBars, () => 0.1);
+    expect(twoBars.todayFinance.bar).toBeLessThanOrEqual(oneBar.todayFinance.bar + 2);
+
+    // 2. Cramming 18 guests onto a single Lvl 1 Sanitary (cap 8) causes shower queues & drops rating
+    const crowded = createInitialState({ ownerName: 'Łukasz', worldLevel: 1 });
+    crowded.rating = 4.2;
+    crowded.grid[19].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    crowded.grid[26].building = { type: 'free_meadow', level: 3, broken: false, campers: 5 };
+    crowded.grid[33].building = { type: 'glamping', level: 3, broken: false, campers: 4 };
+    const beforeRating = crowded.rating;
+    runEndOfDay(crowded, () => 0.99);
+    expect(crowded.rating).toBeLessThan(beforeRating);
+    expect(crowded.reviews[0].text).toContain('kolejki pod prysznicami');
   });
 });
