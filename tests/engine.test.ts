@@ -229,7 +229,7 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
     expect(expanded.money - before).toBe(recPrank.rewardA - recPrank.costA);
   });
 
-  it('builds distinct map topologies, zone proportions, and starter setups across all 5 locations', () => {
+  it('builds distinct map topologies, zone proportions, and starter setups across all 10 locations', () => {
     const signatures = new Set<string>();
 
     for (let lvl = 1; lvl <= LOCATIONS.length; lvl++) {
@@ -249,8 +249,8 @@ describe('CampTycoon Engine Fixes & Architecture', () => {
       signatures.add(`${waterCount}:${treeCount}:${freeTiles}:${parcelTiles}`);
     }
 
-    // Every single level 1..5 has a unique terrain & zone signature
-    expect(signatures.size).toBe(5);
+    // Every single level 1..10 has a unique terrain & zone signature
+    expect(signatures.size).toBe(10);
 
     // Level 5 Alpy VIP starts with a VIP Parcela Premium on P1
     const alps = createInitialState({ worldLevel: 5 });

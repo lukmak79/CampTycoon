@@ -334,5 +334,290 @@ export const LOCATIONS: LocationDef[] = [
       placePhrase: 'w Alpach',
       rentalRegionalName: 'Alpejska Sauna i Gorące Banie'
     }
+  },
+  {
+    level: 6,
+    name: 'Chorwacka Zatoka',
+    shortName: 'Chorwacja',
+    waterLabel: 'ADRIATYK',
+    buyoutCost: 260000,
+    reqReceptionLvl: 3,
+    reqRating: 4.7,
+    costMult: 2.55,
+    upkeepMult: 2.25,
+    taxRate: 0.18,
+    weatherHarshness: 1.45,
+    priceStrictness: 1.2,
+    startMoney: 26000,
+    layoutSummary: 'Słoneczny cypel nad turkusowym Adriatykiem z zatoczką po zachodniej stronie',
+    perkTitle: 'Adriatyckie słońce',
+    perkDesc: 'W słoneczne dni goście chętniej korzystają z Barów, Restauracji i Przystani (+50% prestiżu lokacji).',
+    waterTiles: [
+      [1, 0], [1, 1],
+      [2, 0]
+    ],
+    freeTiles: [
+      [1, 5], [1, 6],
+      [2, 5], [2, 6],
+      [3, 5], [3, 6],
+      [4, 5], [4, 6],
+      [5, 6]
+    ],
+    treeTiles: [
+      [1, 2], [2, 1], [3, 0], [4, 0], [5, 0], [6, 0], [5, 5], [6, 6], [7, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 2, type: 'parcel_prem' },
+      { r: 2, c: 3, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 5, campers: 2 },
+      { r: 3, c: 5, campers: 1 }
+    ],
+    desc: 'Śródziemnomorski kemping wśród sosen piniowych i wapiennych skał nad krystaliczną zatoką Adriatyku. Bonus prestiżu +50%.',
+    biome: {
+      id: 'baltic',
+      waterStops: ['#0e7490', '#06b6d4', '#67e8f9'],
+      shoreStops: ['#f5ebd6', '#e7d5b0'],
+      foamColor: '#ecfeff',
+      parcelGrassPrimary: '#76a454',
+      parcelGrassStripe: '#82af5f',
+      freeMeadowStops: ['#a4be5d', '#93b04d', '#b1c96b'],
+      contourStroke: '#d4df87',
+      boatVariant: 'yacht',
+      shoreFeature: 'windbreaks',
+      treePalette: ['#245736', '#2f6d45', '#428554', '#5c9c69'],
+      placePhrase: 'nad Adriatykiem',
+      rentalRegionalName: 'Baza Skuterów i Pontonów'
+    }
+  },
+  {
+    level: 7,
+    name: 'Fiordy Norwegii',
+    shortName: 'Norwegia',
+    waterLabel: 'FIORD PÓŁNOCY',
+    buyoutCost: 390000,
+    reqReceptionLvl: 3,
+    reqRating: 4.75,
+    costMult: 3.0,
+    upkeepMult: 2.6,
+    taxRate: 0.2,
+    weatherHarshness: 1.65,
+    priceStrictness: 1.22,
+    startMoney: 34000,
+    layoutSummary: 'Skalny półwysep między dwoma ramionami północnego fiordu (z wysokimi bonusami glampingu)',
+    perkTitle: 'Północne zorze',
+    perkDesc: 'Domki Glampingowe i Parcele Premium osiągają najwyższe obłożenie przez cały sezon (+60% prestiżu).',
+    waterTiles: [
+      [1, 0], [2, 0], [3, 0],
+      [1, 6], [2, 6], [3, 6]
+    ],
+    freeTiles: [
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6]
+    ],
+    treeTiles: [
+      [1, 1], [1, 5], [3, 1], [3, 5], [4, 0], [5, 0], [6, 0], [7, 0], [7, 6]
+    ],
+    starterParcels: [
+      { r: 2, c: 2, type: 'parcel_prem' },
+      { r: 2, c: 4, type: 'parcel_prem' }
+    ],
+    starterMeadows: [
+      { r: 4, c: 5, campers: 2 },
+      { r: 5, c: 6, campers: 1 }
+    ],
+    desc: 'Surowa, zjawiskowa dolina nad głębokim fiordem Skandynawii. Wymaga solidnej konserwacji, ale przyciąga zamożnych podróżników. Bonus prestiżu +60%.',
+    biome: {
+      id: 'alps',
+      waterStops: ['#0c4a6e', '#0284c7', '#7dd3fc'],
+      shoreStops: ['#cbd5e1', '#94a3b8'],
+      foamColor: '#f0f9ff',
+      parcelGrassPrimary: '#528759',
+      parcelGrassStripe: '#5b9262',
+      freeMeadowStops: ['#79a462', '#6b9655', '#87b270'],
+      contourStroke: '#a7cc8f',
+      boatVariant: 'yacht',
+      shoreFeature: 'peaks',
+      treePalette: ['#153729', '#1e4a38', '#2a614b', '#3a7a60'],
+      placePhrase: 'nad Fiordem',
+      rentalRegionalName: 'Sauna nad Fiordem i Kajaki'
+    }
+  },
+  {
+    level: 8,
+    name: 'Toskańskie Wzgórza',
+    shortName: 'Toskania',
+    waterLabel: 'JEZIORO TRASYMENO',
+    buyoutCost: 560000,
+    reqReceptionLvl: 3,
+    reqRating: 4.8,
+    costMult: 3.5,
+    upkeepMult: 3.0,
+    taxRate: 0.22,
+    weatherHarshness: 1.4,
+    priceStrictness: 1.25,
+    startMoney: 44000,
+    layoutSummary: 'Słoneczne tarasy nad włoskim jeziorem z rozległą strefą gastronomiczną i winnicą',
+    perkTitle: 'Kuchnia i winnica',
+    perkDesc: 'Restauracja, Bar oraz Sklepik notują rekordowe marże, a goście zostają na długie pobyty (+70% prestiżu).',
+    waterTiles: [
+      [1, 5], [1, 6],
+      [2, 6],
+      [3, 6]
+    ],
+    freeTiles: [
+      [1, 3], [1, 4],
+      [2, 4], [2, 5],
+      [3, 4], [3, 5],
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6],
+      [7, 6]
+    ],
+    treeTiles: [
+      [1, 0], [2, 0], [3, 0], [4, 1], [5, 0], [6, 0], [6, 6], [7, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_prem' },
+      { r: 2, c: 2, type: 'parcel_std' }
+    ],
+    starterMeadows: [
+      { r: 3, c: 4, campers: 2 },
+      { r: 4, c: 5, campers: 2 }
+    ],
+    desc: 'Włoskie wzgórza porośnięte cyprysami nad ciepłym jeziorem Trasymeno. Prawdziwy raj dla miłośników glampingu i dobrej kuchni. Bonus prestiżu +70%.',
+    biome: {
+      id: 'lake',
+      waterStops: ['#155e75', '#0891b2', '#67e8f9'],
+      shoreStops: ['#ede0c4', '#d8c39b'],
+      foamColor: '#ecfeff',
+      parcelGrassPrimary: '#7ca34f',
+      parcelGrassStripe: '#86ad58',
+      freeMeadowStops: ['#b0be57', '#9fb047', '#bec965'],
+      contourStroke: '#dbe183',
+      boatVariant: 'sailboat',
+      shoreFeature: 'marina',
+      treePalette: ['#2b592c', '#376e37', '#498545', '#649e58'],
+      placePhrase: 'w Toskanii',
+      rentalRegionalName: 'Winnica i Rowery Elektryczne'
+    }
+  },
+  {
+    level: 9,
+    name: 'Szkockie Wyżyny',
+    shortName: 'Szkocja',
+    waterLabel: 'LOCH NESS',
+    buyoutCost: 800000,
+    reqReceptionLvl: 3,
+    reqRating: 4.85,
+    costMult: 4.1,
+    upkeepMult: 3.5,
+    taxRate: 0.24,
+    weatherHarshness: 1.75,
+    priceStrictness: 1.28,
+    startMoney: 56000,
+    layoutSummary: 'Rozległa polana nad tajemniczym jeziorem Loch Ness z kamienistym brzegiem',
+    perkTitle: 'Legenda Loch Ness',
+    perkDesc: 'Turyści z całego świata płacą najwyższe stawki za noclegi i rejsy po jeziorze (+80% prestiżu).',
+    waterTiles: [
+      [1, 3],
+      [2, 3],
+      [3, 3],
+      [4, 3]
+    ],
+    freeTiles: [
+      [1, 4], [1, 5], [1, 6],
+      [2, 4], [2, 5], [2, 6],
+      [3, 4], [3, 5], [3, 6],
+      [4, 4], [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 5], [6, 6],
+      [7, 6]
+    ],
+    treeTiles: [
+      [1, 0], [1, 1], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [6, 6], [7, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 1, type: 'parcel_prem' },
+      { r: 2, c: 2, type: 'parcel_prem' }
+    ],
+    starterMeadows: [
+      { r: 2, c: 4, campers: 2 },
+      { r: 3, c: 5, campers: 2 }
+    ],
+    desc: 'Mgliste wrzosowiska i głębokie wody szkockich wyżyn. Wymagająca pogoda nagradzana jest ogromnym napływem zamożnych kamperowiczów. Bonus prestiżu +80%.',
+    biome: {
+      id: 'mountains',
+      waterStops: ['#1e3a5f', '#1d4ed8', '#60a5fa'],
+      shoreStops: ['#c7bfb0', '#aba292'],
+      foamColor: '#dbeafe',
+      parcelGrassPrimary: '#5e884d',
+      parcelGrassStripe: '#679355',
+      freeMeadowStops: ['#8ba651', '#7d9845', '#99b35e'],
+      contourStroke: '#b2c873',
+      boatVariant: 'raft',
+      shoreFeature: 'boulders',
+      treePalette: ['#1c3e2b', '#265239', '#34684a', '#487f5d'],
+      placePhrase: 'w Szkocji',
+      rentalRegionalName: 'Wypożyczalnia Łodzi i Łowisko'
+    }
+  },
+  {
+    level: 10,
+    name: 'Lazurowe Wybrzeże VIP',
+    shortName: 'Lazurowe',
+    waterLabel: 'MORZE ŚRÓDZIEMNE',
+    buyoutCost: 1150000,
+    reqReceptionLvl: 3,
+    reqRating: 4.9,
+    costMult: 4.8,
+    upkeepMult: 4.0,
+    taxRate: 0.26,
+    weatherHarshness: 1.55,
+    priceStrictness: 1.32,
+    startMoney: 75000,
+    layoutSummary: 'Finałowy luksusowy kurort na Riwierze otoczony szafirowym morzem z trzech stron',
+    perkTitle: 'Klejnot Riwiery',
+    perkDesc: 'Najbardziej prestiżowy kemping w Europie: maksymalne przychody z parceli Premium, Glampingu i Mariny (+90% prestiżu).',
+    waterTiles: [
+      [1, 0], [2, 0], [3, 0],
+      [1, 6], [2, 6], [3, 6]
+    ],
+    freeTiles: [
+      [4, 5], [4, 6],
+      [5, 5], [5, 6],
+      [6, 6],
+      [7, 6]
+    ],
+    treeTiles: [
+      [1, 1], [1, 5], [3, 1], [3, 5], [4, 0], [5, 0], [6, 0], [7, 0]
+    ],
+    starterParcels: [
+      { r: 2, c: 2, type: 'parcel_prem' },
+      { r: 2, c: 3, type: 'parcel_std' },
+      { r: 2, c: 4, type: 'parcel_prem' }
+    ],
+    starterMeadows: [
+      { r: 4, c: 5, campers: 3 },
+      { r: 5, c: 6, campers: 2 }
+    ],
+    desc: 'Absolutny szczyt kempingowego imperium na słonecznej Riwierze. Jachty, ekskluzywne domki glampingowe i najwyższe stawki w całej Europie. Bonus prestiżu +90%.',
+    biome: {
+      id: 'alps',
+      waterStops: ['#1e40af', '#0284c7', '#38bdf8'],
+      shoreStops: ['#f5efe0', '#e2d7be'],
+      foamColor: '#f0f9ff',
+      parcelGrassPrimary: '#6ca358',
+      parcelGrassStripe: '#75ad60',
+      freeMeadowStops: ['#97c165', '#89b458', '#a4cc73'],
+      contourStroke: '#c3df8f',
+      boatVariant: 'yacht',
+      shoreFeature: 'peaks',
+      treePalette: ['#1c4d33', '#276343', '#367d56', '#4a986c'],
+      placePhrase: 'na Riwierze',
+      rentalRegionalName: 'Klub Jachtowy VIP i Spa'
+    }
   }
 ];

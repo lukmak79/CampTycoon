@@ -304,7 +304,12 @@ describe('CampTycoon 3D Isometric & Floating HUD Click-Through (jsdom)', () => {
       [2, 'JEZIORO MAZURSKIE'],
       [3, 'MORZE BAŁTYCKIE'],
       [4, 'GÓRSKI POTOK'],
-      [5, 'ALPEJSKI FIORD']
+      [5, 'ALPEJSKI FIORD'],
+      [6, 'ADRIATYK'],
+      [7, 'FIORD PÓŁNOCY'],
+      [8, 'JEZIORO TRASYMENO'],
+      [9, 'LOCH NESS'],
+      [10, 'MORZE ŚRÓDZIEMNE']
     ] as const) {
       const s = createInitialState({ worldLevel: lvl });
       rebuildIsoScene(s, null);
