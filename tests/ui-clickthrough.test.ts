@@ -249,6 +249,18 @@ describe('CampTycoon 3D Isometric & Floating HUD Click-Through (jsdom)', () => {
     expect(modal.textContent).toContain('Zatoczka Parkingowa');
     document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
+    // Toggle 2D top-down view and back to 3D isometric view
+    const viewToggleBtn = document.getElementById('btn-view-mode') as HTMLButtonElement;
+    expect(viewToggleBtn.textContent?.trim()).toBe('2D');
+    viewToggleBtn.click();
+    expect(document.getElementById('map-viewport')!.hidden).toBe(false);
+    expect(document.getElementById('iso-viewport')!.hidden).toBe(true);
+    expect(document.querySelectorAll('#layer-interaction .map-tile-hit').length).toBeGreaterThan(20);
+    expect(viewToggleBtn.textContent?.trim()).toBe('3D');
+    viewToggleBtn.click();
+    expect(document.getElementById('iso-viewport')!.hidden).toBe(false);
+    expect(document.getElementById('map-viewport')!.hidden).toBe(true);
+
     // Verify 3D scene rebuild across all 5 biomes, traffic gate barrier, evening state, and walkers
     const { rebuildIsoScene, renderIsoFrame } = await import('../src/render3d/isoWorld');
     const { syncMapEveningState } = await import('../src/render/hudRenderer');

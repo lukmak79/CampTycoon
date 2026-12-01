@@ -43,7 +43,8 @@ import {
   runEndOfDay,
   runSimulationPulse,
   takeEmergencyLoan,
-  vehicleTypeToTrafficKind
+  vehicleTypeToTrafficKind,
+  type FloatingBubble
 } from './engine/simulation';
 import {
   createInitialState,
@@ -89,6 +90,11 @@ import {
   updateOpenModalAffordabilityInPlace
 } from './render/modals';
 import {
+  applyBiomeToMapSVG,
+  renderMap,
+  spawnFloatingText
+} from './render/mapRenderer';
+import {
   renderActiveTabPanel,
   updateAffordableButtonsInPlace,
   updateOfficePanelLiveInPlace,
@@ -116,10 +122,22 @@ import {
   syncWorldMarkersDOM
 } from './render3d/isoWorld';
 
+type ViewMode = '3d' | '2d';
+const VIEW_MODE_STORAGE_KEY = 'camptycoon_view_mode';
+
+function loadViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_STORAGE_KEY) === '2d' ? '2d' : '3d';
+  } catch {
+    return '3d';
+  }
+}
+
 let state: GameState;
 let currentTab: TabId | null = null;
 let buildModeType: BuildingType | null = null;
 let mapZoomed = false;
+let viewMode: ViewMode = loadViewMode();
 let gameSpeed = 1;
 let lastFrameTime = performance.now();
 let tickAccumulator = 0;
@@ -252,17 +270,63 @@ function openGienioEncounter(): void {
   }
 }
 
+function applyViewModeDOM(): void {
+  const workspace = document.getElementById('main-workspace');
+  const isoViewport = document.getElementById('iso-viewport');
+  const mapViewport = document.getElementById('map-viewport');
+  const btn = document.getElementById('btn-view-mode');
+
+  if (workspace) workspace.dataset.viewMode = viewMode;
+  if (isoViewport) isoViewport.hidden = viewMode !== '3d';
+  if (mapViewport) mapViewport.hidden = viewMode !== '2d';
+  if (btn) {
+    const is2d = viewMode === '2d';
+    btn.textContent = is2d ? '3D' : '2D';
+    btn.setAttribute('aria-pressed', is2d ? 'true' : 'false');
+    btn.setAttribute(
+      'aria-label',
+      is2d ? 'Przełącz na widok 3D izometryczny' : 'Przełącz na widok 2D z góry'
+    );
+    btn.title = is2d ? 'Przełącz na widok 3D' : 'Przełącz na widok 2D z góry';
+  }
+}
+
+function syncActiveMapScene(): void {
+  if (viewMode === '2d') {
+    applyBiomeToMapSVG(state);
+    renderMap(state, buildModeType);
+  } else {
+    rebuildIsoScene(state, buildModeType);
+  }
+}
+
+function spawnActiveFloatingText(
+  tileIndex: number,
+  text: string,
+  tone: FloatingBubble['tone'] = 'amber'
+): void {
+  if (viewMode === '2d') {
+    spawnFloatingText(state, tileIndex, text, tone);
+  } else {
+    spawnFloating3DText(state, tileIndex, text, tone);
+  }
+}
+
 function syncZoomButton(): void {
   const zoomBtn = document.getElementById('btn-zoom');
   const viewport = document.getElementById('iso-viewport');
+  const mapStage = document.getElementById('map-stage');
   if (viewport) {
     viewport.dataset.zoomed = mapZoomed ? 'true' : 'false';
+  }
+  if (mapStage) {
+    mapStage.dataset.zoomed = mapZoomed ? 'true' : 'false';
   }
   if (zoomBtn) {
     zoomBtn.setAttribute('aria-pressed', mapZoomed ? 'true' : 'false');
     zoomBtn.setAttribute(
       'aria-label',
-      mapZoomed ? 'Wyśrodkuj i oddal makietę 3D' : 'Przybliż makietę 3D'
+      mapZoomed ? 'Wyśrodkuj i oddal makietę' : 'Przybliż makietę'
     );
     zoomBtn.innerHTML = iconSvg(mapZoomed ? 'centerCam' : 'zoomIn', 'ui-icon');
   }
@@ -270,7 +334,7 @@ function syncZoomButton(): void {
 
 function refreshAllUI(): void {
   setActiveTrafficBiome(getCurrentLocation(state).biome.id);
-  rebuildIsoScene(state, buildModeType);
+  syncActiveMapScene();
   updateHUD(state, gameSpeed, buildModeType, currentTab);
   renderActiveTabPanel(state, currentTab, getMapExtraState());
   syncZoomButton();
@@ -339,7 +403,7 @@ function handleTileActivation(index: number): void {
       };
 
       playSound('build', state.soundEnabled);
-      spawnFloating3DText(state, index, `-${formatMoney(cost)}`, 'rose');
+      spawnActiveFloatingText(index, `-${formatMoney(cost)}`, 'rose');
       showToast(`Zbudowano obiekt: ${def.name}`, 'success');
       buildModeType = null;
       runMissionCheckWithFeedback();
@@ -605,25 +669,48 @@ function bindEvents(): void {
         setGameSpeed(Number(actionBtn.dataset.speed || 1));
         break;
 
+      case 'toggle-view-mode':
+        playSound('click', state.soundEnabled);
+        viewMode = viewMode === '3d' ? '2d' : '3d';
+        try {
+          localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+        } catch {
+          // ignore storage errors
+        }
+        applyViewModeDOM();
+        syncActiveMapScene();
+        syncZoomButton();
+        break;
+
       case 'cam-zoom-in':
         playSound('click', state.soundEnabled);
-        mapZoomed = stepIsoZoom(0.24) > 1.05;
+        if (viewMode === '2d') {
+          mapZoomed = true;
+        } else {
+          mapZoomed = stepIsoZoom(0.24) > 1.05;
+        }
         syncZoomButton();
         break;
 
       case 'cam-zoom-out':
         playSound('click', state.soundEnabled);
-        mapZoomed = stepIsoZoom(-0.24) > 1.05;
+        if (viewMode === '2d') {
+          mapZoomed = false;
+        } else {
+          mapZoomed = stepIsoZoom(-0.24) > 1.05;
+        }
         syncZoomButton();
         break;
 
       case 'toggle-zoom':
         playSound('click', state.soundEnabled);
         mapZoomed = !mapZoomed;
-        if (mapZoomed) {
-          stepIsoZoom(0.45);
-        } else {
-          resetIsoCamera();
+        if (viewMode === '3d') {
+          if (mapZoomed) {
+            stepIsoZoom(0.45);
+          } else {
+            resetIsoCamera();
+          }
         }
         syncZoomButton();
         break;
@@ -739,7 +826,7 @@ function bindEvents(): void {
         closeModalDialog();
         runMissionCheckWithFeedback();
         refreshAllUI();
-        spawnFloating3DText(state, idx, `-${formatMoney(cost)}`, 'amber');
+        spawnActiveFloatingText(idx, `-${formatMoney(cost)}`, 'amber');
         saveGameToStorage(state);
         break;
       }
@@ -814,7 +901,7 @@ function bindEvents(): void {
         closeModalDialog();
         runMissionCheckWithFeedback();
         refreshAllUI();
-        spawnFloating3DText(state, idx, `LVL ${b.level}!`, 'amber');
+        spawnActiveFloatingText(idx, `LVL ${b.level}!`, 'amber');
         showToast(`Ulepszono obiekt: ${def.levelNames[b.level - 1]}`, 'success');
         saveGameToStorage(state);
         break;
@@ -860,7 +947,7 @@ function bindEvents(): void {
               `Przyjęto rezerwację ${res.booking.parcelCode}! Zaliczka +${formatMoney(res.deposit)}`,
               'success'
             );
-            spawnFloating3DText(state, res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
+            spawnActiveFloatingText(res.booking.tileIndex, `+${formatMoney(res.deposit)}`, 'emerald');
             if (res.booking.startDay === state.day) {
               enqueueTrafficEvents(
                 [
@@ -1394,15 +1481,15 @@ function gameLoop(now: number): void {
         enqueueTrafficEvents(pulseRes.traffic, isMotionAllowed());
       }
       pulseRes.floating.forEach((f) =>
-        spawnFloating3DText(state, f.tileIndex, f.text, f.tone)
+        spawnActiveFloatingText(f.tileIndex, f.text, f.tone)
       );
       pulseRes.toasts.forEach((t) => showToast(t.message, t.type));
       if (pulseRes.missionCompletedCount > 0) {
         playSound('cash', state.soundEnabled);
       }
       if (pulseRes.mapChanged) {
-        rebuildIsoScene(state, buildModeType);
-      } else {
+        syncActiveMapScene();
+      } else if (viewMode === '3d') {
         syncWorldMarkersDOM(state);
       }
       if (
@@ -1447,7 +1534,7 @@ function gameLoop(now: number): void {
     }
   }
 
-  if (isUnlocked && state) {
+  if (isUnlocked && state && viewMode === '3d') {
     renderIsoFrame(state, dt, isMotionAllowed());
   }
 
@@ -1466,6 +1553,7 @@ function bootstrap(): void {
     saveGameToStorage(state);
   }
 
+  applyViewModeDOM();
   initIsoWorld(handleTileActivation);
   initModalLightDismissFallback();
   bindEvents();

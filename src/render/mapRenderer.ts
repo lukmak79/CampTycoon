@@ -196,10 +196,12 @@ export function applyBiomeToMapSVG(state: GameState): void {
     fenceGroup.innerHTML = fenceHTML;
   }
 
-  const waterLbl = document.getElementById('map-water-label');
+  const waterLbl =
+    document.getElementById('svg-water-label') || document.getElementById('map-water-label');
   if (waterLbl) waterLbl.textContent = loc.waterLabel;
 
-  const starsEl = document.getElementById('gate-stars-text');
+  const starsEl =
+    document.getElementById('svg-gate-stars-text') || document.getElementById('gate-stars-text');
   if (starsEl) {
     const fullStars = Math.max(1, Math.min(5, Math.round(state.rating)));
     starsEl.textContent = `${'★'.repeat(fullStars)}${'☆'.repeat(5 - fullStars)}`;
