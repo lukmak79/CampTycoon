@@ -459,10 +459,10 @@ export function buildIsoTerrain(
   addBox(barrierPivot, 0.14, 0.045, 0.045, 0.38, 0, 0, getMat('#dc2626'));
   root.add(barrierPivot);
 
-  // Wooden Entrance Gate Board on right side of barrier
-  addCyl(root, 0.05, 0.38, 0.46, 0.19, 3.48, getMat('#5c3a1c'));
-  addCyl(root, 0.05, 0.38, 0.98, 0.19, 3.48, getMat('#5c3a1c'));
-  addBox(root, 0.64, 0.22, 0.06, 0.72, 0.3, 3.48, getMat('#7c4a21'));
+  // Wooden Entrance Gate Board on the southern roadside verge (clear of all camping buildings)
+  addCyl(root, 0.05, 0.38, 0.39, 0.19, 4.58, getMat('#5c3a1c'));
+  addCyl(root, 0.05, 0.38, 0.91, 0.19, 4.58, getMat('#5c3a1c'));
+  addBox(root, 0.64, 0.22, 0.06, 0.65, 0.3, 4.58, getMat('#7c4a21'));
 
   // 5. Street Lanterns beside road junctions
   const lanternCoords = BIOME_LANTERN_POSTS[biome.id] || BIOME_LANTERN_POSTS.river;

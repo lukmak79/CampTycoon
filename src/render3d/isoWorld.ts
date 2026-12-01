@@ -345,7 +345,7 @@ function updateProjectedMarkerPositions(): void {
 
   const gateSign = document.getElementById('world-gate-sign');
   if (gateSign) {
-    const gPos = projectWorldToViewportPct(0.72, 0.3, 3.48);
+    const gPos = projectWorldToViewportPct(0.65, 0.3, 4.58);
     gateSign.style.opacity = gPos.visible ? '1' : '0';
     gateSign.style.left = `${gPos.xPct.toFixed(2)}%`;
     gateSign.style.top = `${gPos.yPct.toFixed(2)}%`;
