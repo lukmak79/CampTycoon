@@ -3,6 +3,7 @@ import type { RandomEventDef } from '../config/eventsAndReviews';
 import type { GienioPrank } from '../config/gienio';
 import { LOCATIONS } from '../config/locations';
 import { MISSIONS } from '../config/missions';
+import { STAFF_DEFS } from '../config/staffAndMarketing';
 import { getActiveBookingForTile } from '../engine/bookings';
 import {
   canAdvanceLocation,
@@ -22,12 +23,13 @@ import {
   getSanitaryCapacityForLevel,
   getSanitaryCapacityStats,
   getSanitaryCleanCost,
+  getStaffDailyCost,
   getTreeClearCost,
   getUpgradeCost
 } from '../engine/economy';
 import { countActiveGuests } from '../engine/simulation';
 import { findLegacySave } from '../engine/state';
-import type { GameState, IconName, Tile } from '../engine/types';
+import type { GameState, IconName, StaffId, Tile } from '../engine/types';
 import { iconSvg } from './icons';
 
 export function initModalLightDismissFallback(): void {
@@ -664,6 +666,78 @@ export function openGienioModal(prank: GienioPrank): void {
       </div>
     `,
     'any'
+  );
+}
+
+export function openStaffQuickModal(state: GameState, staffId: StaffId): void {
+  const st = STAFF_DEFS[staffId];
+  if (!st) return;
+  const wage = getStaffDailyCost(state, staffId);
+  const hired = state.staff[staffId];
+
+  let liveSummaryHTML = '';
+  if (staffId === 'receptionist') {
+    liveSummaryHTML = `
+      <div class="state-box state-box-good stack-sm">
+        <div><strong>Stanowisko:</strong> Okienko Recepcji (+20% więcej zapytań o rezerwacje, w kolejce: <strong>${state.pendingBookings.length}</strong>).</div>
+        <label for="modal-auto-accept" style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;font-weight:700;padding-top:0.2rem;">
+          <span>Automatyczna akceptacja rezerwacji</span>
+          <input id="modal-auto-accept" type="checkbox" ${state.autoAcceptBookings ? 'checked' : ''} data-action="toggle-auto-accept" style="width:1.25rem;height:1.25rem;accent-color:var(--primary-bg);" />
+        </label>
+      </div>
+    `;
+  } else if (staffId === 'cleaner') {
+    const sanitaries = state.grid.filter((t) => t.building?.type === 'sanitary');
+    const avgClean = sanitaries.length
+      ? Math.round(
+          sanitaries.reduce((sum, t) => sum + (t.building?.cleanliness ?? 100), 0) /
+            sanitaries.length
+        )
+      : 100;
+    const sanCap = getSanitaryCapacityStats(state).capacity;
+    liveSummaryHTML = `
+      <div class="state-box state-box-good">
+        <strong>Stanowisko:</strong> Pawilony Sanitarne (średnia czystość: <strong>${avgClean}%</strong>, obłożenie gości: <strong>${countActiveGuests(state)}/${sanCap}</strong>).
+      </div>
+    `;
+  } else if (staffId === 'handyman') {
+    const brokenNow = state.grid.filter((t) => t.building?.broken).length;
+    liveSummaryHTML = `
+      <div class="state-box state-box-good">
+        <strong>Stanowisko:</strong> Techniczny obchód pola (aktywnych usterek: <strong>${brokenNow}</strong>; każda awaria jest usuwana automatycznie).
+      </div>
+    `;
+  } else if (staffId === 'gastro') {
+    liveSummaryHTML = `
+      <div class="state-box state-box-good">
+        <strong>Stanowisko:</strong> Strefa Gastronomiczna (utrzymuje pełne <strong>100% obrotów</strong> w Barze i Restauracji zamiast 55%).
+      </div>
+    `;
+  }
+
+  openModalDialog(
+    `Pracownik na zmianie: ${st.name}`,
+    st.icon,
+    `
+      <p style="font-size:0.84rem;color:var(--text-muted);">${st.desc}</p>
+      ${liveSummaryHTML}
+      <div class="state-box" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>Dzienne wynagrodzenie:</span>
+        <strong>${formatMoney(wage)} / dzień</strong>
+      </div>
+      <div class="stack-sm">
+        <button type="button" class="btn-primary w-full" data-action="open-manage-from-modal">
+          ${iconSvg('cards', 'ui-icon-sm')} Przejdź do pełnej Kadry i Cennika
+        </button>
+        ${
+          hired
+            ? `<button type="button" class="btn-danger w-full" data-action="fire-staff-from-modal" data-staff-id="${st.id}">
+                 Zwolnij pracownika (${st.name})
+               </button>`
+            : ''
+        }
+      </div>
+    `
   );
 }
 

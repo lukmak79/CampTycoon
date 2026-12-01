@@ -207,7 +207,12 @@ describe('CampTycoon 3D Isometric & Floating HUD Click-Through (jsdom)', () => {
     document
       .querySelector<HTMLButtonElement>('[data-action="toggle-staff"][data-staff-id="cleaner"]')!
       .click();
-    expect(document.querySelectorAll('.world-staff-avatar').length).toBeGreaterThanOrEqual(1);
+    const staffWorldBtn = document.querySelector<HTMLButtonElement>('.world-staff-btn')!;
+    expect(staffWorldBtn).not.toBeNull();
+    staffWorldBtn.click();
+    expect(modal.hasAttribute('open')).toBe(true);
+    expect(modal.textContent).toContain('Pani Sprzątająca');
+    document.querySelector<HTMLButtonElement>('[data-action="close-modal"]')!.click();
 
     // Office drawer: Gablota Pucharów, loan take/repay with scroll preservation, prestige modal
     document.getElementById('tab-office')!.click();

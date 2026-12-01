@@ -83,6 +83,7 @@ import {
   openPrestigeModal,
   openRandomEventModal,
   openSettingsModal,
+  openStaffQuickModal,
   openTreeModal,
   openUpgradeLegendModal,
   updateOpenModalAffordabilityInPlace
@@ -538,6 +539,36 @@ function bindEvents(): void {
         if (!Number.isNaN(idx)) {
           handleTileActivation(idx);
         }
+        break;
+      }
+
+      case 'open-staff-badge': {
+        const stId = actionBtn.dataset.staffId as StaffId | undefined;
+        if (stId && STAFF_DEFS[stId]) {
+          playSound('click', state.soundEnabled);
+          openStaffQuickModal(state, stId);
+        }
+        break;
+      }
+
+      case 'open-manage-from-modal':
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        switchTab('manage', false);
+        break;
+
+      case 'fire-staff-from-modal': {
+        const stId = actionBtn.dataset.staffId as StaffId | undefined;
+        if (!stId || !STAFF_DEFS[stId]) break;
+        state.staff[stId] = false;
+        if (!state.staff.receptionist) {
+          state.autoAcceptBookings = false;
+        }
+        playSound('click', state.soundEnabled);
+        closeModalDialog();
+        showToast(`Zwolniono: ${STAFF_DEFS[stId].name}`, 'info');
+        refreshAllUI();
+        saveGameToStorage(state);
         break;
       }
 

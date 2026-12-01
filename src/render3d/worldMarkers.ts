@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../config/buildings';
 import { getReceptionLevel, getUpgradeCost } from '../engine/economy';
-import type { GameState, IconName } from '../engine/types';
+import type { GameState, IconName, StaffId } from '../engine/types';
 import { iconSvg } from '../render/icons';
 
 export interface BuildingMarkerDescriptor {
@@ -8,6 +8,7 @@ export interface BuildingMarkerDescriptor {
   roofY: number;
   pinKind: 'broken' | 'dirty' | 'upgrade' | null;
   pinLabel: string;
+  staffId: StaffId | null;
   staffIcon: IconName | null;
   staffTitle: string;
 }
@@ -47,26 +48,31 @@ export function computeBuildingMarkers(
       }
     }
 
+    let staffId: StaffId | null = null;
     let staffIcon: IconName | null = null;
     let staffTitle = '';
     if (b.type === 'reception' && state.staff.receptionist) {
+      staffId = 'receptionist';
       staffIcon = 'bell';
-      staffTitle = 'Recepcjonista na zmianie';
+      staffTitle = 'Recepcjonista na zmianie (kliknij po szczegóły)';
     } else if (b.type === 'sanitary' && state.staff.cleaner && !cleanerShown) {
+      staffId = 'cleaner';
       staffIcon = 'broom';
-      staffTitle = 'Pani Sprzątająca dba o czystość';
+      staffTitle = 'Pani Sprzątająca na zmianie (kliknij po szczegóły)';
       cleanerShown = true;
     } else if (
       (b.type === 'bar' || b.type === 'restaurant') &&
       state.staff.gastro &&
       !gastroShown
     ) {
+      staffId = 'gastro';
       staffIcon = 'kitchen';
-      staffTitle = 'Obsługa Gastro (100% obrotów)';
+      staffTitle = 'Obsługa Gastro na zmianie (kliknij po szczegóły)';
       gastroShown = true;
     } else if (b.type === 'parking' && state.staff.handyman && !handymanShown) {
+      staffId = 'handyman';
       staffIcon = 'wrench';
-      staffTitle = 'Konserwator czuwa nad polem';
+      staffTitle = 'Konserwator na zmianie (kliknij po szczegóły)';
       handymanShown = true;
     }
 
@@ -76,6 +82,7 @@ export function computeBuildingMarkers(
         roofY: roofHeights.get(tile.index) ?? 0.62,
         pinKind,
         pinLabel,
+        staffId,
         staffIcon,
         staffTitle
       });
@@ -88,12 +95,22 @@ export function computeBuildingMarkers(
 export function renderMarkersHTML(markers: BuildingMarkerDescriptor[]): string {
   return markers
     .map((m) => {
-      const staffBadge = m.staffIcon
-        ? `<span class="world-staff-avatar" title="${m.staffTitle}" aria-hidden="true">
-             ${iconSvg(m.staffIcon, 'ui-icon-sm')}
-             <span class="world-staff-dot"></span>
-           </span>`
-        : '';
+      const staffBadge =
+        m.staffIcon && m.staffId
+          ? `<button
+               type="button"
+               class="world-staff-btn"
+               data-action="open-staff-badge"
+               data-staff-id="${m.staffId}"
+               aria-label="${m.staffTitle}"
+               title="${m.staffTitle}"
+             >
+               <span class="world-staff-avatar" aria-hidden="true">
+                 ${iconSvg(m.staffIcon, 'ui-icon-sm')}
+                 <span class="world-staff-dot"></span>
+               </span>
+             </button>`
+          : '';
 
       let pinBtn = '';
       if (m.pinKind === 'upgrade') {

@@ -352,18 +352,37 @@ button:not(:disabled):active {
   transition: opacity 0.15s ease;
 }
 
+.world-staff-btn {
+  pointer-events: auto;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .world-staff-avatar {
   position: relative;
-  inline-size: 2.15rem;
-  block-size: 2.15rem;
+  inline-size: 1.95rem;
+  block-size: 1.95rem;
   border-radius: 50%;
   background: #1e293b;
   color: #fde047;
-  border: 2.5px solid #ffffff;
+  border: 2.2px solid #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.world-staff-btn:hover .world-staff-avatar {
+  transform: scale(1.1);
+  border-color: #fde047;
 }
 
 .world-staff-dot {
