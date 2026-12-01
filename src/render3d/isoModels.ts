@@ -281,9 +281,9 @@ export function createBuilding3DMesh(
         // Clock tower cupola
         addBox(g, 0.22, 0.22, 0.22, 0, 0.04 + h + 0.2, -0.04, getMat('#fef3c7'));
         addPitchedRoof(g, 0.28, 0.18, 0.28, 0, 0.04 + h + 0.31, -0.04, '#b91c1c');
-        roofY = 1.02;
+        roofY = 0.88;
       } else {
-        roofY = 0.04 + h + 0.28;
+        roofY = 0.04 + h + 0.18;
       }
       break;
     }
@@ -309,9 +309,9 @@ export function createBuilding3DMesh(
         addBox(g, 0.82, 0.03, 0.54, 0, 0.36, -0.08, getMat('#1e3a8a', { metalness: 0.35, roughness: 0.3 }));
         addCyl(g, 0.04, 0.32, -0.35, 0.2, -0.26, getMat('#64748b'));
         addCyl(g, 0.04, 0.32, 0.35, 0.2, -0.26, getMat('#64748b'));
-        roofY = 0.52;
+        roofY = 0.36;
       } else {
-        roofY = 0.42;
+        roofY = 0.22;
       }
       break;
     }
@@ -446,7 +446,7 @@ export function createBuilding3DMesh(
       addWindowStrip(g, 0.18, 0.06, 0.14, 0.28, 0.28);
       addBox(g, 0.1, 0.18, 0.03, -0.12, 0.13, 0.28, getMat('#0ea5e9'));
       addBox(g, 0.1, 0.18, 0.03, 0.12, 0.13, 0.28, getMat('#14b8a6'));
-      roofY = 0.56;
+      roofY = 0.42;
       break;
     }
 
@@ -464,7 +464,7 @@ export function createBuilding3DMesh(
         umb.position.set(0.26, 0.3, 0.26);
         g.add(umb);
       }
-      roofY = 0.62;
+      roofY = 0.48;
       break;
     }
 
@@ -477,7 +477,7 @@ export function createBuilding3DMesh(
       addWindowStrip(g, 0.2, 0.12, -0.2, 0.22, 0.24);
       addWindowStrip(g, 0.2, 0.12, 0.2, 0.22, 0.24);
       addBox(g, 0.13, 0.2, 0.03, 0, 0.14, 0.24, getMat('#78350f'));
-      roofY = 0.78;
+      roofY = 0.64;
       break;
     }
 
@@ -489,7 +489,7 @@ export function createBuilding3DMesh(
       // Produce crates outside
       addBox(g, 0.14, 0.07, 0.1, -0.16, 0.075, 0.28, getMat('#ef4444'));
       addBox(g, 0.14, 0.07, 0.1, 0.16, 0.075, 0.28, getMat('#eab308'));
-      roofY = 0.62;
+      roofY = 0.48;
       break;
     }
 
@@ -508,7 +508,7 @@ export function createBuilding3DMesh(
       if (lvl >= 3) {
         addCyl(g, 0.28, 0.07, 0.2, 0.08, 0.22, getMat('#38bdf8'));
       }
-      roofY = 0.56;
+      roofY = 0.42;
       break;
     }
   }

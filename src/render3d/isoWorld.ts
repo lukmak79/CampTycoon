@@ -324,7 +324,7 @@ function updateProjectedMarkerPositions(): void {
     const m = currentMarkers.find((item) => item.tileIndex === idx);
     if (!m) return;
     const { x, z } = tileIndexToWorld(idx);
-    const pos = projectWorldToViewportPct(x, m.roofY + 0.14, z);
+    const pos = projectWorldToViewportPct(x, Math.max(0.16, m.roofY - 0.04), z);
     if (!pos.visible) {
       el.style.opacity = '0';
       return;

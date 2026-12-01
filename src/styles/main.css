@@ -344,7 +344,7 @@ button:not(:disabled):active {
 
 .world-marker-cluster {
   position: absolute;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, -58%);
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
